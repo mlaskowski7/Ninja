@@ -4,20 +4,23 @@ pub mod course;
 pub mod gallery;
 pub mod hungry;
 pub mod mochi;
+pub mod pickups;
 
 mod backdrop;
 mod camera;
 mod chapter_one;
 mod combat;
 mod effects;
+mod gramps;
 mod hud;
 mod mochi_rig;
-mod pickups;
 mod projectiles;
 mod rig;
 mod scarf;
 mod sound;
 mod stage;
+mod stampede;
+mod story;
 mod text;
 mod title;
 
@@ -29,6 +32,7 @@ pub use chapter_one::bamboo_road;
 pub enum Screen {
     #[default]
     Title,
+    Story,
     Playing,
     Delivered,
 }
@@ -90,6 +94,9 @@ impl Plugin for GamePlugin {
             effects::plugin,
             rig::plugin,
             title::plugin,
+            story::plugin,
+            gramps::plugin,
+            stampede::plugin,
         ))
         .add_plugins((
             stage::plugin,

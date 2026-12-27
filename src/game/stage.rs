@@ -10,7 +10,7 @@ use super::pickups::{
     Bobbing, Breakable, Finish, Hazard, Journey, NoodleStand, Pickup, StickyBush,
 };
 use super::text::label;
-use super::{Screen, Step, hungry, mochi_rig};
+use super::{Screen, Step, gramps, hungry, mochi_rig, stampede};
 use crate::art::{TERRAIN_MARGIN, TerrainStyle, paint_terrain};
 
 const START: Vec2 = vec2(110.0, 4.0);
@@ -18,8 +18,12 @@ const PIT_DEPTH: f32 = -330.0;
 const FAINT_SECONDS: f32 = 1.3;
 const LOG_CLEARANCE: f32 = 70.0;
 
+#[derive(Message, Debug, Clone, Copy)]
+pub struct Rewind;
+
 pub fn plugin(app: &mut App) {
-    app.init_resource::<Course>()
+    app.add_message::<Rewind>()
+        .init_resource::<Course>()
         .init_resource::<Solids>()
         .add_systems(OnEnter(Screen::Playing), build_stage)
         .add_systems(
@@ -147,7 +151,11 @@ fn spawn_thing(commands: &mut Commands, gallery: &Gallery, Placement { thing, at
                 spawn_rope(commands, at + vec2(side, LOG_CLEARANCE));
             }
         }
-        Thing::Hungry(villager) => hungry::spawn(commands, gallery, villager, at),
+        Thing::Hungry(villager) => {
+            hungry::spawn(commands, gallery, villager, at);
+        }
+        Thing::BigGramps => gramps::spawn(commands, gallery, at),
+        Thing::Stampede => stampede::spawn(commands, gallery, at),
         Thing::Sign(words) => {
             let entity = place(&items.sign, 98.0, -3.0);
             commands
@@ -170,13 +178,18 @@ fn spawn_rope(commands: &mut Commands, knot: Vec2) {
     ));
 }
 
-fn tumble_into_pit(player: Single<(&mut Mochi, &mut Body, &mut Transform)>, journey: Res<Journey>) {
+fn tumble_into_pit(
+    player: Single<(&mut Mochi, &mut Body, &mut Transform)>,
+    journey: Res<Journey>,
+    mut rewinds: MessageWriter<Rewind>,
+) {
     let (mut mochi, mut body, mut transform) = player.into_inner();
     if transform.translation.y > PIT_DEPTH || mochi.is_fainted() {
         return;
     }
     mochi.take_hit();
     if !mochi.is_fainted() {
+        rewinds.write(Rewind);
         body.velocity = Vec2::ZERO;
         transform.translation = journey.checkpoint.extend(transform.translation.z);
     }
@@ -185,6 +198,7 @@ fn tumble_into_pit(player: Single<(&mut Mochi, &mut Body, &mut Transform)>, jour
 fn wake_at_checkpoint(
     player: Single<(&mut Mochi, &mut Body, &mut Transform)>,
     mut journey: ResMut<Journey>,
+    mut rewinds: MessageWriter<Rewind>,
     mut bursts: MessageWriter<Burst>,
 ) {
     let (mut mochi, mut body, mut transform) = player.into_inner();
@@ -195,6 +209,7 @@ fn wake_at_checkpoint(
         return;
     }
     journey.faints += 1;
+    rewinds.write(Rewind);
     mochi.action = Action::Free;
     mochi.onigiri = MAX_ONIGIRI;
     mochi.facing = 1.0;

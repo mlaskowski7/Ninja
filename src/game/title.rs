@@ -23,7 +23,7 @@ pub fn plugin(app: &mut App) {
         .add_systems(
             Update,
             (
-                go_to(Screen::Playing).run_if(in_state(Screen::Title)),
+                go_to(Screen::Story).run_if(in_state(Screen::Title)),
                 go_to(Screen::Title).run_if(in_state(Screen::Delivered)),
                 float,
             )

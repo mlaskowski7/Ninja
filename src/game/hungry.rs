@@ -4,6 +4,7 @@ use rand::Rng;
 use super::body::{Body, Solid, Solids};
 use super::effects::Burst;
 use super::gallery::Gallery;
+use super::gramps::Gramps;
 use super::mochi::Mochi;
 use super::rig::{Pose, Rig};
 use super::sound::Sound;
@@ -19,6 +20,7 @@ const RECOVER_SECONDS: f32 = 0.6;
 const STAGGER_SECONDS: f32 = 0.3;
 const FED_SECONDS: f32 = 0.75;
 const EDGE_PROBE: f32 = 26.0;
+const FLASH_SECONDS: f32 = 0.12;
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum Mood {
@@ -29,6 +31,10 @@ pub enum Mood {
     Recover { left: f32 },
     Stagger { left: f32 },
     Fed { left: f32 },
+    Asleep,
+    Crouch { left: f32 },
+    Leap,
+    Dizzy { left: f32 },
 }
 
 #[derive(Component, Debug)]
@@ -38,6 +44,7 @@ pub struct Hungry {
     pub facing: f32,
     health: u8,
     stride: f32,
+    flash: f32,
 }
 
 struct Temperament {
@@ -71,6 +78,13 @@ fn temperament(villager: Villager) -> Temperament {
             lunge: 440.0,
             size: 0.74,
         },
+        Villager::BigGramps => Temperament {
+            health: 26,
+            walk: 0.0,
+            chase: 75.0,
+            lunge: 620.0,
+            size: villager.magnification(),
+        },
     }
 }
 
@@ -82,7 +96,20 @@ impl Hungry {
             facing: -1.0,
             health: temperament(villager).health,
             stride: 0.0,
+            flash: 0.0,
         }
+    }
+
+    pub fn in_mood(self, mood: Mood) -> Self {
+        Self { mood, ..self }
+    }
+
+    pub fn hunger(&self) -> f32 {
+        f32::from(self.health) / f32::from(temperament(self.villager).health)
+    }
+
+    pub fn is_steadfast(&self) -> bool {
+        self.villager == Villager::BigGramps
     }
 
     pub fn is_fed(&self) -> bool {
@@ -90,18 +117,19 @@ impl Hungry {
     }
 
     pub fn is_biting(&self) -> bool {
-        matches!(self.mood, Mood::Lunge { .. })
+        matches!(self.mood, Mood::Lunge { .. } | Mood::Leap)
     }
 
     pub fn feed(&mut self, portion: u8) {
         self.health = self.health.saturating_sub(portion);
-        self.mood = if self.health == 0 {
-            Mood::Fed { left: FED_SECONDS }
-        } else {
-            Mood::Stagger {
+        self.flash = FLASH_SECONDS;
+        if self.health == 0 {
+            self.mood = Mood::Fed { left: FED_SECONDS };
+        } else if !self.is_steadfast() {
+            self.mood = Mood::Stagger {
                 left: STAGGER_SECONDS,
-            }
-        };
+            };
+        }
     }
 
     fn think(&mut self, to_mochi: Vec2, seconds: f32) {
@@ -128,22 +156,37 @@ impl Hungry {
         }
     }
 
-    fn speed(&self) -> Option<f32> {
+    pub fn stride_along(&mut self, speed: f32, seconds: f32) {
+        self.stride += speed.abs() * 0.07 * seconds / self.villager.magnification();
+    }
+
+    pub fn speed(&self) -> Option<f32> {
         let temperament = temperament(self.villager);
         match self.mood {
             Mood::Wander => Some(temperament.walk),
             Mood::Chase => Some(temperament.chase),
             Mood::Lunge { .. } => Some(temperament.lunge),
-            Mood::Windup { .. } | Mood::Recover { .. } | Mood::Fed { .. } => Some(0.0),
-            Mood::Stagger { .. } => None,
+            Mood::Windup { .. }
+            | Mood::Recover { .. }
+            | Mood::Fed { .. }
+            | Mood::Asleep
+            | Mood::Crouch { .. }
+            | Mood::Dizzy { .. } => Some(0.0),
+            Mood::Stagger { .. } | Mood::Leap => None,
         }
     }
 }
 
 impl Mood {
-    fn after(self, seconds: f32) -> Self {
+    pub fn after(self, seconds: f32) -> Self {
         match self {
-            Self::Wander | Self::Chase => self,
+            Self::Wander | Self::Chase | Self::Asleep | Self::Leap => self,
+            Self::Crouch { left } => Self::Crouch {
+                left: left - seconds,
+            },
+            Self::Dizzy { left } => Self::Dizzy {
+                left: left - seconds,
+            },
             Self::Windup { left } => Self::Windup {
                 left: left - seconds,
             },
@@ -179,11 +222,11 @@ pub fn plugin(app: &mut App) {
         .add_systems(Update, shamble.in_set(Step::Move))
         .add_systems(
             Update,
-            (animate, show_feelings, leave_when_fed).in_set(Step::Show),
+            (calm_flashes, animate, show_feelings, leave_when_fed).in_set(Step::Show),
         );
 }
 
-pub fn spawn(commands: &mut Commands, gallery: &Gallery, villager: Villager, at: Vec2) {
+pub fn spawn(commands: &mut Commands, gallery: &Gallery, villager: Villager, at: Vec2) -> Entity {
     let art = gallery.hungry(villager);
     let parts = [
         (Part::BackHand, &art.hand, -0.4),
@@ -214,19 +257,20 @@ pub fn spawn(commands: &mut Commands, gallery: &Gallery, villager: Villager, at:
                         for (part, picture, depth) in parts {
                             rig.spawn((
                                 part,
-                                picture.sprite(),
+                                picture.sprite_shrunk(villager.magnification()),
                                 Transform::from_xyz(0.0, 40.0, depth),
                             ));
                         }
                     });
                 });
-        });
+        })
+        .id()
 }
 
 fn think(
     time: Res<Time>,
     mochi: Single<(&Transform, &Mochi)>,
-    mut crowd: Query<(&mut Hungry, &Transform)>,
+    mut crowd: Query<(&mut Hungry, &Transform), (With<Body>, Without<Gramps>)>,
     mut sounds: MessageWriter<Sound>,
 ) {
     let (target, mochi) = *mochi;
@@ -249,7 +293,7 @@ fn think(
 fn shamble(
     time: Res<Time>,
     solids: Res<Solids>,
-    mut crowd: Query<(&mut Hungry, &mut Body, &mut Transform)>,
+    mut crowd: Query<(&mut Hungry, &mut Body, &mut Transform), Without<Gramps>>,
 ) {
     let seconds = time.delta_secs().min(1.0 / 30.0);
     for (mut hungry, mut body, mut transform) in &mut crowd {
@@ -265,7 +309,7 @@ fn shamble(
             None => body.velocity.x.smooth_nudge(&0.0, 6.0, seconds),
         }
         body.velocity.y -= GRAVITY * seconds;
-        hungry.stride += body.velocity.x.abs() * 0.07 * seconds;
+        hungry.stride_along(body.velocity.x, seconds);
         let feet = body.advance(feet, &solids.0, seconds);
         transform.translation = feet.extend(transform.translation.z);
     }
@@ -303,7 +347,10 @@ fn pose(part: Part, hungry: &Hungry, now: f32) -> Pose {
         Mood::Wander | Mood::Chase => shambling(part, hungry, now),
         Mood::Windup { .. } => gaping(part, now),
         Mood::Lunge { .. } => lunging(part),
-        Mood::Recover { .. } => puzzled(part, now),
+        Mood::Recover { .. } | Mood::Dizzy { .. } => puzzled(part, now),
+        Mood::Asleep => dozing(part, now),
+        Mood::Crouch { .. } => crouching(part, now),
+        Mood::Leap => flopping(part),
         Mood::Stagger { .. } => staggered(part),
         Mood::Fed { .. } => blissful(part, now),
     }
@@ -367,6 +414,44 @@ fn puzzled(part: Part, now: f32) -> Pose {
     }
 }
 
+fn dozing(part: Part, now: f32) -> Pose {
+    let breath = (now * 2.0).sin();
+    match part {
+        Part::Head => Pose::at(9.0, 62.0 + breath * 2.0).turned(-20.0),
+        Part::Jaw => Pose::at(14.0, 41.0 + breath * 1.5).turned(-18.0),
+        Part::Body => Pose::at(0.0, 27.0).scaled(vec2(1.0 + breath * 0.04, 1.0 + breath * 0.05)),
+        Part::FrontHand => Pose::at(15.0, 24.0 + breath).turned(-70.0),
+        Part::BackHand => Pose::at(-14.0, 24.0 + breath).turned(-80.0),
+        Part::FrontFoot => Pose::at(11.0, 7.0),
+        Part::BackFoot => Pose::at(-10.0, 7.0),
+    }
+}
+
+fn crouching(part: Part, now: f32) -> Pose {
+    let tremble = (now * 50.0).sin();
+    match part {
+        Part::Head => Pose::at(5.0 + tremble, 50.0).turned(-8.0),
+        Part::Jaw => Pose::at(8.0 + tremble, 32.0),
+        Part::Body => Pose::at(0.0, 19.0).scaled(vec2(1.2, 0.72)),
+        Part::FrontHand => Pose::at(-20.0, 18.0).turned(-150.0),
+        Part::BackHand => Pose::at(-32.0, 22.0).turned(-160.0),
+        Part::FrontFoot => Pose::at(15.0, 7.0),
+        Part::BackFoot => Pose::at(-15.0, 7.0),
+    }
+}
+
+fn flopping(part: Part) -> Pose {
+    match part {
+        Part::Head => Pose::at(6.0, 76.0).turned(10.0),
+        Part::Jaw => Pose::at(8.0, 48.0).turned(-14.0),
+        Part::Body => Pose::at(0.0, 32.0).scaled(vec2(1.1, 1.0)),
+        Part::FrontHand => Pose::at(38.0, 74.0).turned(60.0),
+        Part::BackHand => Pose::at(-36.0, 74.0).turned(120.0),
+        Part::FrontFoot => Pose::at(20.0, 12.0).turned(30.0),
+        Part::BackFoot => Pose::at(-20.0, 12.0).turned(-30.0),
+    }
+}
+
 fn staggered(part: Part) -> Pose {
     match part {
         Part::Head => Pose::at(-16.0, 73.0).turned(28.0),
@@ -406,8 +491,8 @@ fn show_feelings(
             continue;
         };
         sprite.color = match hungry.mood {
-            Mood::Stagger { left } if left > STAGGER_SECONDS * 0.6 => Color::srgb(4.0, 4.0, 4.0),
-            Mood::Windup { .. } => Color::srgb(1.25, 0.82, 0.72),
+            _ if hungry.flash > 0.0 => Color::srgb(4.0, 4.0, 4.0),
+            Mood::Windup { .. } | Mood::Crouch { .. } => Color::srgb(1.25, 0.82, 0.72),
             Mood::Fed { left } => {
                 Color::WHITE.with_alpha((left / FED_SECONDS * 2.0).clamp(0.0, 1.0))
             }
@@ -416,6 +501,12 @@ fn show_feelings(
         if hungry.is_fed() && *part == Part::Head {
             sprite.image = gallery.hungry(hungry.villager).fed_head.image().clone();
         }
+    }
+}
+
+fn calm_flashes(time: Res<Time>, mut crowd: Query<&mut Hungry>) {
+    for mut hungry in &mut crowd {
+        hungry.flash -= time.delta_secs();
     }
 }
 

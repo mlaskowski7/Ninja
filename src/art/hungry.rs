@@ -11,16 +11,25 @@ pub enum Villager {
     Grandpa,
     Granny,
     Kid,
+    BigGramps,
 }
 
 impl Villager {
-    pub const ALL: [Self; 3] = [Self::Grandpa, Self::Granny, Self::Kid];
+    pub const ALL: [Self; 4] = [Self::Grandpa, Self::Granny, Self::Kid, Self::BigGramps];
+
+    pub fn magnification(self) -> f32 {
+        match self {
+            Self::Grandpa | Self::Granny | Self::Kid => 1.0,
+            Self::BigGramps => 2.4,
+        }
+    }
 
     fn skin(self) -> u32 {
         match self {
             Self::Grandpa => GREEN,
             Self::Granny => mix(GREEN, 0x7fc8c0, 0.6),
             Self::Kid => mix(GREEN, 0xffe27a, 0.4),
+            Self::BigGramps => mix(GREEN, 0x5fae7a, 0.55),
         }
     }
 
@@ -29,6 +38,7 @@ impl Villager {
             Self::Grandpa => 0x5a7fb8,
             Self::Granny => 0xc56a9c,
             Self::Kid => 0xe08a3c,
+            Self::BigGramps => 0xd6574a,
         }
     }
 }
@@ -57,7 +67,7 @@ impl HungryArt {
 }
 
 fn head(villager: Villager, draw_eyes: fn(&mut Canvas)) -> Canvas {
-    let mut canvas = Canvas::centered(104.0, 104.0);
+    let mut canvas = easel(villager, 104.0, 112.0);
     hair_behind(&mut canvas, villager);
     let skull = Shape::blob(&[
         (-27.0, 0.0),
@@ -110,7 +120,7 @@ fn blissful_eyes(canvas: &mut Canvas) {
 
 fn hair_behind(canvas: &mut Canvas, villager: Villager) {
     match villager {
-        Villager::Grandpa => {
+        Villager::Grandpa | Villager::BigGramps => {
             canvas.toon(&Shape::circle((-26.0, -2.0), 8.0), HAIR);
             canvas.toon(&Shape::circle((-24.0, -12.0), 7.0), HAIR);
         }
@@ -155,11 +165,59 @@ fn hair_in_front(canvas: &mut Canvas, villager: Villager) {
             canvas.toon(&fringe, HAIR);
         }
         Villager::Kid => {}
+        Villager::BigGramps => {
+            nightcap(canvas);
+            eyebrows(canvas);
+            walrus_moustache(canvas);
+        }
     }
 }
 
+fn nightcap(canvas: &mut Canvas) {
+    let cap = Shape::blob(&[
+        (-27.0, -16.0),
+        (-22.0, -34.0),
+        (-2.0, -45.0),
+        (-22.0, -47.0),
+        (-40.0, -34.0),
+        (-26.0, -46.0),
+        (4.0, -49.0),
+        (22.0, -32.0),
+        (25.0, -24.0),
+        (-2.0, -28.0),
+    ]);
+    canvas.toon(&cap, 0xffd873);
+    canvas.toon(&Shape::circle((-41.0, -31.0), 6.0), HAIR);
+}
+
+fn eyebrows(canvas: &mut Canvas) {
+    for (x, y) in [(3.0, -19.0), (24.0, -18.0)] {
+        let brow = Shape::blob(&[
+            (x - 9.0, y - 3.0),
+            (x, y - 4.0),
+            (x + 9.0, y + 1.0),
+            (x, y + 3.0),
+        ]);
+        canvas.toon(&brow, HAIR);
+    }
+}
+
+fn walrus_moustache(canvas: &mut Canvas) {
+    let moustache = Shape::blob(&[
+        (14.0, 3.0),
+        (31.0, 5.0),
+        (42.0, 20.0),
+        (30.0, 17.0),
+        (15.0, 12.0),
+        (0.0, 18.0),
+        (-14.0, 24.0),
+        (-1.0, 6.0),
+    ]);
+    canvas.toon(&moustache, HAIR);
+}
+
 fn jaw(villager: Villager) -> Canvas {
-    let mut canvas = Canvas::centered(72.0, 36.0);
+    let mut canvas = easel(villager, 72.0, 36.0);
     let chin = Shape::blob(&[
         (-22.0, -6.0),
         (4.0, -4.0),
@@ -174,7 +232,7 @@ fn jaw(villager: Villager) -> Canvas {
 }
 
 fn body(villager: Villager) -> Canvas {
-    let mut canvas = Canvas::centered(56.0, 56.0);
+    let mut canvas = easel(villager, 56.0, 56.0);
     let robe = Shape::blob(&[
         (-13.0, -18.0),
         (12.0, -18.0),
@@ -196,11 +254,32 @@ fn body(villager: Villager) -> Canvas {
     canvas.toon(&bib, BIB);
     let bowl = Shape::polygon(&[(0.0, -8.0), (12.0, -8.0), (9.0, -2.0), (3.0, -2.0)]);
     canvas.fill(&bowl, rgb(0xff4b3e));
+    if villager == Villager::BigGramps {
+        queue_ticket(&mut canvas);
+    }
     canvas
 }
 
+fn queue_ticket(canvas: &mut Canvas) {
+    canvas.at((-8.0, 5.0), -12.0, |canvas| {
+        canvas.toon(&Shape::rounded_rect((0.0, 0.0), (13.0, 16.0), 2.0), WHITE);
+        let one = Shape::polygon(&[
+            (-2.5, -4.0),
+            (1.5, -5.5),
+            (1.5, 5.0),
+            (-1.0, 5.0),
+            (-1.0, -2.5),
+        ]);
+        canvas.fill(&one, rgb(INK));
+    });
+}
+
+fn easel(villager: Villager, width: f32, height: f32) -> Canvas {
+    Canvas::magnified(width, height, villager.magnification())
+}
+
 fn hand(villager: Villager) -> Canvas {
-    let mut canvas = Canvas::centered(32.0, 28.0);
+    let mut canvas = easel(villager, 32.0, 28.0);
     for (x, y) in [(8.0, -5.0), (10.0, 1.0), (7.0, 6.0)] {
         canvas.toon(&Shape::ellipse((x, y), (5.0, 3.6)), villager.skin());
     }
@@ -209,7 +288,7 @@ fn hand(villager: Villager) -> Canvas {
 }
 
 fn foot(villager: Villager) -> Canvas {
-    let mut canvas = Canvas::centered(34.0, 22.0);
+    let mut canvas = easel(villager, 34.0, 22.0);
     let sole = Shape::blob(&[
         (-10.0, -5.0),
         (3.0, -5.0),

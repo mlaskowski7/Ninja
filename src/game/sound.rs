@@ -25,6 +25,28 @@ pub enum Sound {
     Groan,
     Fail,
     Confirm,
+    Alert,
+    Slam,
+    Dash,
+}
+
+#[derive(Message, Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Tune {
+    Title,
+    Forest,
+    Stampede,
+    Boss,
+}
+
+impl Tune {
+    fn track(self) -> &'static str {
+        match self {
+            Self::Title => "music_title",
+            Self::Forest => "music_forest",
+            Self::Stampede => "music_keep",
+            Self::Boss => "music_boss",
+        }
+    }
 }
 
 impl Sound {
@@ -46,6 +68,9 @@ impl Sound {
             Self::Groan => &["groan"],
             Self::Fail => &["death"],
             Self::Confirm => &["ui_ok"],
+            Self::Alert => &["alert"],
+            Self::Slam => &["slam"],
+            Self::Dash => &["dash"],
         }
     }
 }
@@ -59,44 +84,38 @@ pub struct SoundPlugin {
 
 impl Plugin for SoundPlugin {
     fn build(&self, app: &mut App) {
-        app.add_message::<Sound>();
+        app.add_message::<Sound>()
+            .add_message::<Tune>()
+            .add_systems(OnEnter(Screen::Title), request(Tune::Title))
+            .add_systems(OnEnter(Screen::Playing), request(Tune::Forest));
         if self.presence == Presence::Hidden {
             return;
         }
-        app.add_systems(OnEnter(Screen::Title), start_title_music)
-            .add_systems(OnEnter(Screen::Playing), start_forest_music)
-            .add_systems(Update, play_sounds.in_set(Step::Show));
+        app.add_systems(Update, (change_music, play_sounds).in_set(Step::Show));
     }
 }
 
-fn start_title_music(
-    commands: Commands,
-    assets: Res<AssetServer>,
-    playing: Query<Entity, With<Music>>,
-) {
-    change_music(commands, assets, playing, "music_title");
-}
-
-fn start_forest_music(
-    commands: Commands,
-    assets: Res<AssetServer>,
-    playing: Query<Entity, With<Music>>,
-) {
-    change_music(commands, assets, playing, "music_forest");
+fn request(tune: Tune) -> impl Fn(MessageWriter<Tune>) {
+    move |mut tunes| {
+        tunes.write(tune);
+    }
 }
 
 fn change_music(
     mut commands: Commands,
     assets: Res<AssetServer>,
+    mut tunes: MessageReader<Tune>,
     playing: Query<Entity, With<Music>>,
-    track: &str,
 ) {
+    let Some(tune) = tunes.read().last() else {
+        return;
+    };
     for entity in &playing {
         commands.entity(entity).despawn();
     }
     commands.spawn((
         Music,
-        AudioPlayer::new(assets.load(format!("audio/{track}.wav"))),
+        AudioPlayer::new(assets.load(format!("audio/{}.wav", tune.track()))),
         PlaybackSettings::LOOP.with_volume(Volume::Linear(MUSIC_VOLUME)),
     ));
 }

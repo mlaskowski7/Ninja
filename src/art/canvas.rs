@@ -116,6 +116,12 @@ impl Canvas {
         Self::with_origin((width, height), (width / 2.0, height / 2.0))
     }
 
+    pub fn magnified(width: f32, height: f32, factor: f32) -> Self {
+        let mut canvas = Self::centered(width * factor, height * factor);
+        canvas.transform = canvas.transform.pre_scale(factor, factor);
+        canvas
+    }
+
     pub fn top_left(width: f32, height: f32) -> Self {
         Self::with_origin((width, height), (0.0, 0.0))
     }

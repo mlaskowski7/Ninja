@@ -162,7 +162,7 @@ fn bite(
     }
 }
 
-fn serve_villagers(
+pub fn serve_villagers(
     mut servings: MessageReader<Serve>,
     mut crowd: Query<(&mut Hungry, &mut Body, &Transform)>,
     mut stop: ResMut<HitStop>,
@@ -175,7 +175,9 @@ fn serve_villagers(
             continue;
         };
         hungry.feed(serving.portion);
-        body.velocity = serving.push;
+        if !hungry.is_steadfast() {
+            body.velocity = serving.push;
+        }
         bursts.write(Burst::Sparks(
             transform.translation.truncate() + Vec2::Y * 50.0,
         ));

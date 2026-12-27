@@ -46,6 +46,13 @@ impl Picture {
         }
     }
 
+    pub fn sprite_shrunk(&self, factor: f32) -> Sprite {
+        Sprite {
+            custom_size: Some(self.size / factor),
+            ..self.sprite()
+        }
+    }
+
     pub fn image(&self) -> &Handle<Image> {
         &self.image
     }
@@ -76,7 +83,7 @@ pictures!(MochiPictures from MochiArt {
 pictures!(HungryPictures from HungryArt { head, fed_head, jaw, body, hand, foot });
 pictures!(ItemPictures from ItemArt {
     chopsticks, naruto, onigiri, onigiri_eaten, noodle_stand, lantern_glow, sticky_bush,
-    sawhorse, log, slash, spark, steam, leaf, gate, sign,
+    sawhorse, log, slash, spark, steam, leaf, gate, sign, panel, shockwave, auntie,
 });
 pictures!(SceneryPictures from SceneryArt { sky, mountains, hills, grove, foreground });
 

@@ -17,6 +17,8 @@ pub enum Thing {
     Sawhorse,
     HangingLog,
     Hungry(Villager),
+    BigGramps,
+    Stampede,
     Sign(&'static str),
     Finish,
 }

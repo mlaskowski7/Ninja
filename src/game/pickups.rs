@@ -5,6 +5,7 @@ use super::combat::Bump;
 use super::effects::Burst;
 use super::mochi::{MAX_ONIGIRI, Mochi};
 use super::sound::Sound;
+use super::story::Tale;
 use super::{Screen, Step};
 
 const STICKY_SECONDS: f32 = 1.6;
@@ -173,6 +174,7 @@ fn arrive(
     mut journey: ResMut<Journey>,
     mochi: Single<&Transform, With<Mochi>>,
     finish: Query<&Transform, With<Finish>>,
+    mut tale: ResMut<Tale>,
     mut screen: ResMut<NextState<Screen>>,
 ) {
     journey.seconds += time.delta_secs();
@@ -180,7 +182,8 @@ fn arrive(
         .iter()
         .any(|gate| mochi.translation.x >= gate.translation.x)
     {
-        screen.set(Screen::Delivered);
+        *tale = Tale::epilogue();
+        screen.set(Screen::Story);
     }
 }
 

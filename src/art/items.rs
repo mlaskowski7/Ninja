@@ -1,5 +1,6 @@
 use std::f32::consts::TAU;
 
+use super::auntie::auntie;
 use super::canvas::{Canvas, Shape};
 use super::palette::{GOLD, INK, SCARF, WHITE, rgb, rgba};
 
@@ -25,6 +26,9 @@ pub struct ItemArt {
     pub leaf: Canvas,
     pub gate: Canvas,
     pub sign: Canvas,
+    pub panel: Canvas,
+    pub shockwave: Canvas,
+    pub auntie: Canvas,
 }
 
 impl ItemArt {
@@ -45,6 +49,9 @@ impl ItemArt {
             leaf: leaf(),
             gate: gate(),
             sign: sign(),
+            panel: panel(),
+            shockwave: shockwave(),
+            auntie: auntie(),
         }
     }
 }
@@ -342,6 +349,37 @@ fn sign() -> Canvas {
             let seam = Shape::curve(&[(-140.0, y), (0.0, y - 3.0), (140.0, y + 1.0)]);
             clip.stroke(&seam, rgb(0xd08f55), 2.4);
         }
+    });
+    canvas
+}
+
+fn panel() -> Canvas {
+    let mut canvas = Canvas::centered(1040.0, 210.0);
+    let paper = Shape::rounded_rect((0.0, 0.0), (1020.0, 190.0), 30.0);
+    canvas.toon(&paper, RICE);
+    canvas
+}
+
+fn shockwave() -> Canvas {
+    let mut canvas = Canvas::centered(84.0, 76.0);
+    let wave = Shape::blob(&[
+        (-34.0, 30.0),
+        (-26.0, 2.0),
+        (-4.0, -26.0),
+        (24.0, -28.0),
+        (10.0, -12.0),
+        (16.0, 8.0),
+        (32.0, 30.0),
+    ]);
+    canvas.toon_with(&wave, 0xff7a3d, |clip| {
+        let glow = Shape::blob(&[
+            (-20.0, 34.0),
+            (-10.0, 6.0),
+            (6.0, -8.0),
+            (4.0, 14.0),
+            (16.0, 34.0),
+        ]);
+        clip.fill(&glow, rgb(0xffd45c));
     });
     canvas
 }

@@ -6,7 +6,9 @@ pub fn bamboo_road() -> Course {
     let course = first_leaps(course);
     let course = chopstick_grove(course);
     let course = high_ledges(course);
-    final_dash(course)
+    let course = crowded_road(course);
+    let course = stampede(course);
+    head_of_the_queue(course)
 }
 
 fn stroll_out_of_the_village(course: Course) -> Course {
@@ -74,11 +76,11 @@ fn high_ledges(course: Course) -> Course {
         .with(Thing::Onigiri, 700.0)
 }
 
-fn final_dash(course: Course) -> Course {
+fn crowded_road(course: Course) -> Course {
     course
         .gap(180.0)
         .climb(70.0)
-        .ground(1900.0)
+        .ground(1650.0)
         .with(Thing::NoodleStand, 160.0)
         .with(Thing::Hungry(Kid), 520.0)
         .with(Thing::Hungry(Kid), 620.0)
@@ -88,7 +90,36 @@ fn final_dash(course: Course) -> Course {
         .with(Thing::Hungry(Granny), 1160.0)
         .with(Thing::Hungry(Grandpa), 1240.0)
         .naruto_arc(1380.0, 90.0, 6)
-        .with(Thing::Finish, 1700.0)
+}
+
+fn stampede(course: Course) -> Course {
+    course
+        .gap(170.0)
+        .ground(2100.0)
+        .with(Thing::NoodleStand, 160.0)
+        .with(Thing::Sign("Is the ground\nshaking?"), 420.0)
+        .with(Thing::Stampede, 640.0)
+        .naruto_row(800.0, 40.0, 5)
+        .with(Thing::Sawhorse, 1200.0)
+        .naruto_arc(1110.0, 110.0, 5)
+        .with(Thing::HangingLog, 1640.0)
+        .naruto_row(1560.0, 24.0, 4)
+        .gap(160.0)
+        .ground(1600.0)
+        .with(Thing::Sawhorse, 420.0)
+        .with(Thing::Sawhorse, 780.0)
+        .naruto_row(880.0, 40.0, 5)
+        .with(Thing::Sign("Free samples\n<- that way"), 1270.0)
+}
+
+fn head_of_the_queue(course: Course) -> Course {
+    course
+        .gap(160.0)
+        .ground(1900.0)
+        .with(Thing::NoodleStand, 160.0)
+        .with(Thing::Sign("Please queue here"), 380.0)
+        .with(Thing::BigGramps, 1250.0)
+        .with(Thing::Finish, 1720.0)
 }
 
 #[cfg(test)]
@@ -118,7 +149,11 @@ mod tests {
         let grounded = course.placements.iter().filter(|placement| {
             matches!(
                 placement.thing,
-                Thing::Hungry(_) | Thing::NoodleStand | Thing::Sawhorse | Thing::Finish
+                Thing::Hungry(_)
+                    | Thing::BigGramps
+                    | Thing::NoodleStand
+                    | Thing::Sawhorse
+                    | Thing::Finish
             )
         });
         for placement in grounded {
