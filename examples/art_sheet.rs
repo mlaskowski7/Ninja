@@ -3,7 +3,7 @@ use std::{fs, path::Path};
 use anyhow::Context;
 use ninja::art::{
     Canvas, HungryArt, ItemArt, NinjaArt, Outfit, SceneryArt, TERRAIN_MARGIN, TerrainStyle,
-    Villager, paint_terrain,
+    TownArt, Villager, paint_terrain,
 };
 
 const SHEET_FOLDER: &str = "target/art";
@@ -12,6 +12,7 @@ fn main() -> anyhow::Result<()> {
     fs::create_dir_all(SHEET_FOLDER).context("creating the art sheet folder")?;
     save(&scene(), "scene")?;
     save(&items(), "items")?;
+    save(&town(), "town")?;
     save(&icon(), "icon")
 }
 
@@ -34,9 +35,10 @@ fn scene() -> Canvas {
     ] {
         sheet.stamp(layer, (800.0, 380.0), 0.0);
     }
-    stamp_ground(&mut sheet, (-30.0, 560.0), (900.0, 220.0));
-    stamp_ground(&mut sheet, (980.0, 500.0), (400.0, 260.0));
-    stamp_ground(&mut sheet, (520.0, 350.0), (200.0, 44.0));
+    let style = TerrainStyle::BAMBOO_ROAD;
+    stamp_ground(&mut sheet, style, (-30.0, 560.0), (900.0, 220.0));
+    stamp_ground(&mut sheet, style, (980.0, 500.0), (400.0, 260.0));
+    stamp_ground(&mut sheet, style, (520.0, 350.0), (200.0, 44.0));
     let items = ItemArt::paint();
     sheet.stamp(&items.noodle_stand, (150.0, 476.0), 0.0);
     sheet.stamp(&items.sticky_bush, (690.0, 527.0), 0.0);
@@ -52,8 +54,36 @@ fn scene() -> Canvas {
     sheet
 }
 
-fn stamp_ground(sheet: &mut Canvas, (x, y): (f32, f32), size: (f32, f32)) {
-    let ground = paint_terrain(size, TerrainStyle::BAMBOO_ROAD, x as u64);
+fn town() -> Canvas {
+    let mut sheet = Canvas::top_left(1280.0, 720.0);
+    let scenery = SceneryArt::lantern_night();
+    for layer in [
+        &scenery.sky,
+        &scenery.mountains,
+        &scenery.hills,
+        &scenery.grove,
+    ] {
+        sheet.stamp(layer, (640.0, 380.0), 0.0);
+    }
+    let style = TerrainStyle::LANTERN_ROOFS;
+    stamp_ground(&mut sheet, style, (-30.0, 560.0), (800.0, 420.0));
+    let festival = TerrainStyle::FESTIVAL_ROOFS;
+    stamp_ground(&mut sheet, festival, (900.0, 500.0), (460.0, 420.0));
+    stamp_ground(&mut sheet, style, (560.0, 330.0), (200.0, 40.0));
+    let art = TownArt::paint();
+    sheet.stamp(&art.lamp, (100.0, 456.0), 0.0);
+    sheet.stamp(&art.cat, (190.0, 518.0), 0.0);
+    sheet.stamp(&art.chimney, (290.0, 514.0), 0.0);
+    sheet.stamp(&art.laundry, (480.0, 470.0), 0.0);
+    sheet.stamp(&art.parcel, (700.0, 500.0), 0.0);
+    sheet.stamp(&art.fountain, (1100.0, 340.0), 0.0);
+    sheet.stamp(&art.mortar, (1100.0, 470.0), 0.0);
+    sheet.stamp(&scenery.foreground, (640.0, 380.0), 0.0);
+    sheet
+}
+
+fn stamp_ground(sheet: &mut Canvas, style: TerrainStyle, (x, y): (f32, f32), size: (f32, f32)) {
+    let ground = paint_terrain(size, style, x as u64);
     let (width, height) = ground.units();
     let center = (
         x - TERRAIN_MARGIN + width / 2.0,

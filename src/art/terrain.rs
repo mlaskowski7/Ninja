@@ -6,25 +6,48 @@ use super::palette::{INK, WHITE, mix, rgb, rgba};
 
 pub const TERRAIN_MARGIN: f32 = 28.0;
 const TURF_DEPTH: f32 = 20.0;
+const BEAM_SPACING: f32 = 150.0;
+const TILE_WIDTH: f32 = 30.0;
+const WINDOW: u32 = 0xffd873;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Surface {
+    Meadow,
+    Rooftop,
+}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct TerrainStyle {
+    pub surface: Surface,
     pub soil: u32,
     pub turf: u32,
 }
 
 impl TerrainStyle {
     pub const BAMBOO_ROAD: Self = Self {
+        surface: Surface::Meadow,
         soil: 0xb8744f,
         turf: 0x7ccf4f,
     };
     pub const GOLDEN_AFTERNOON: Self = Self {
+        surface: Surface::Meadow,
         soil: 0xb0694a,
         turf: 0xe2b93f,
     };
     pub const PURPLE_DUSK: Self = Self {
+        surface: Surface::Meadow,
         soil: 0x8a5a72,
         turf: 0x5fb28d,
+    };
+    pub const LANTERN_ROOFS: Self = Self {
+        surface: Surface::Rooftop,
+        soil: 0x6d5fa8,
+        turf: 0x3f6fb5,
+    };
+    pub const FESTIVAL_ROOFS: Self = Self {
+        surface: Surface::Rooftop,
+        soil: 0x7d5a94,
+        turf: 0xc9506a,
     };
 }
 
@@ -33,6 +56,10 @@ pub fn paint_terrain(size: (f32, f32), style: TerrainStyle, seed: u64) -> Canvas
     let mut rng = SmallRng::seed_from_u64(seed);
     let mut canvas = Canvas::top_left(width + TERRAIN_MARGIN * 2.0, height + TERRAIN_MARGIN * 2.0);
     canvas.at((TERRAIN_MARGIN, TERRAIN_MARGIN), 0.0, |canvas| {
+        if style.surface == Surface::Rooftop {
+            paint_house(canvas, size, style, &mut rng);
+            return;
+        }
         paint_soil(canvas, size, style, &mut rng);
         paint_turf(canvas, width, style, &mut rng);
         paint_tufts(canvas, width, style, &mut rng);
@@ -124,4 +151,68 @@ fn paint_tufts(canvas: &mut Canvas, width: f32, style: TerrainStyle, rng: &mut S
         canvas.outline(&tuft);
         canvas.fill(&tuft, rgb(style.turf));
     }
+}
+
+fn paint_house(
+    canvas: &mut Canvas,
+    (width, height): (f32, f32),
+    style: TerrainStyle,
+    rng: &mut SmallRng,
+) {
+    let wall = Shape::rounded_rect((width / 2.0, height / 2.0), (width - 16.0, height), 4.0);
+    let timber = rgb(mix(style.soil, INK, 0.45));
+    let bays = (width / BEAM_SPACING).round().max(1.0) as usize;
+    let bay = width / bays as f32;
+    canvas.toon_with(&wall, style.soil, |clip| {
+        for post in 0..=bays {
+            let x = post as f32 * bay;
+            clip.stroke(&Shape::curve(&[(x, 0.0), (x, height)]), timber, 13.0);
+        }
+        for y in [58.0, 210.0, 362.0] {
+            clip.stroke(&Shape::curve(&[(0.0, y), (width, y)]), timber, 11.0);
+        }
+    });
+    if height > 100.0 {
+        for index in 0..bays {
+            let x = (index as f32 + 0.5) * bay;
+            for y in [134.0, 286.0] {
+                if rng.random_bool(0.55) {
+                    paint_window(canvas, (x, y), timber);
+                }
+            }
+        }
+    }
+    paint_tiles(canvas, width, style);
+}
+
+fn paint_window(canvas: &mut Canvas, (x, y): (f32, f32), timber: tiny_skia::Color) {
+    canvas.glow((x, y), 84.0, WINDOW, 0.35);
+    let pane = Shape::rounded_rect((x, y), (62.0, 76.0), 4.0);
+    canvas.toon_with(&pane, WINDOW, |clip| {
+        for offset in [-14.0, 14.0] {
+            clip.stroke(
+                &Shape::curve(&[(x + offset, y - 40.0), (x + offset, y + 40.0)]),
+                timber,
+                3.0,
+            );
+        }
+        clip.stroke(&Shape::curve(&[(x - 34.0, y), (x + 34.0, y)]), timber, 3.0);
+    });
+}
+
+fn paint_tiles(canvas: &mut Canvas, width: f32, style: TerrainStyle) {
+    let count = ((width + 20.0) / TILE_WIDTH).round() as usize;
+    let tile_width = (width + 20.0) / count as f32;
+    for index in 0..count {
+        let x = -10.0 + (index as f32 + 0.5) * tile_width;
+        let tint = if index % 2 == 0 {
+            style.turf
+        } else {
+            mix(style.turf, WHITE, 0.12)
+        };
+        let tile = Shape::rounded_rect((x, 14.0), (tile_width, 28.0), 10.0);
+        canvas.toon(&tile, tint);
+    }
+    let ridge = Shape::rounded_rect((width / 2.0, 4.0), (width + 24.0, 12.0), 6.0);
+    canvas.toon(&ridge, mix(style.turf, WHITE, 0.3));
 }

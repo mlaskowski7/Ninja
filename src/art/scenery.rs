@@ -29,11 +29,11 @@ impl SceneryArt {
     }
 }
 
-fn layer() -> Canvas {
+pub(super) fn layer() -> Canvas {
     Canvas::top_left(SCENERY_WIDTH, SCENERY_HEIGHT)
 }
 
-fn wrapped(canvas: &mut Canvas, x: f32, y: f32, draw: impl Fn(&mut Canvas)) {
+pub(super) fn wrapped(canvas: &mut Canvas, x: f32, y: f32, draw: impl Fn(&mut Canvas)) {
     for lap in [-SCENERY_WIDTH, 0.0, SCENERY_WIDTH] {
         canvas.at((x + lap, y), 0.0, &draw);
     }
