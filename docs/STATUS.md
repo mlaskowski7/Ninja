@@ -4,18 +4,23 @@ Updated 2026-12-27.
 
 ## Works today
 
-- Vector art toolkit and art for Mochi, three hungry villagers, props, terrain
-  and the Bamboo Road background. Preview with `cargo run --example art_sheet`.
-- 28 sound effects and 5 music loops in `assets/audio`.
+- Title screen, one full level (Bamboo Road) and a results screen.
+- Running, coyote time, jump buffering, double jump, slide, three-hit combo and
+  throwing chopsticks. Noodle stands are checkpoints.
+- Three kinds of Hungry villager, naruto to collect, onigiri as health.
+- Sound effects and music for the title and the level.
+- A bot that finishes the level silently and off-screen: `cargo run --example playtest`.
+- Mac app bundle with an icon: `tools/bundle_mac.sh`.
 
 ## Next
 
-1. Playable core: movement, camera, one level, combat against the Hungry.
-2. Chapter 1 complete with menu, story scenes, checkpoints and Big Gramps.
-3. Playtest and tune.
-4. Chapter 2, chapter 3, Endless Delivery.
-5. Mac app bundle with an icon.
+1. Finish chapter 1: story scenes, the stampede and the Big Gramps boss.
+2. Chapter 2 (Lantern Night, Express ninjas, boss Suzu).
+3. Chapter 3 (Steam Keep, Kettlebots, boss Shogun Kurogane).
+4. Endless Delivery mode and autosave.
 
 ## Known gaps
 
-- `src/main.rs` is still a stub, so there is no game to start yet.
+- Nobody has tuned the feel by hand yet, only the bot has played it.
+- The results screen is plain text.
+- `tools/make_audio.py` still has more comments than the conventions allow.

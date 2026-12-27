@@ -12,6 +12,9 @@ Rust may only be on the path after `export PATH="/opt/homebrew/opt/rustup/bin:$P
 | Play | `cargo run --release` |
 | Check before committing | `cargo fmt --check && cargo clippy --all-targets -- -D warnings && cargo test` |
 | Render the art without starting the game | `cargo run --example art_sheet`, then open `target/art/*.png` |
+| Let a bot play the level, silent and off-screen | `cargo run --example playtest`, then open `target/playtest/*.png` |
+| Build the Mac app into `build/Ninja.app` | `tools/bundle_mac.sh` |
+| Check that the built app starts, silent and invisible | `build/Ninja.app/Contents/MacOS/ninja --hidden`, then stop it |
 | Rebuild music and sounds | `python3 tools/make_audio.py` (needs numpy) |
 
 ## Decisions already made
@@ -31,4 +34,6 @@ Rust may only be on the path after `export PATH="/opt/homebrew/opt/rustup/bin:$P
 - Functions do one thing, under about 30 lines. Enums instead of `bool` parameters.
 - No `unwrap()`. Use `?` with context, or `expect` with the reason it cannot fail.
 - Game rules live in plain functions with unit tests. Bevy systems stay thin.
+- Automated runs must be silent and invisible: always use `Presence::Hidden`.
+  The owner is usually working on the same Mac.
 - Update `docs/STATUS.md` in the same commit as the change it describes.
