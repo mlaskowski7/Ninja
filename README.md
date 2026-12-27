@@ -1,18 +1,34 @@
 # Ninja
 
-A 2D action platformer for macOS, made with Godot 4.8. It is a from-scratch
-successor to an old SFML game: a ninja running right, sliding, slashing and
-throwing kunai at the undead, rival ninjas and robots.
+A cartoon ninja platformer for macOS, written entirely in Rust with
+[Bevy](https://bevy.org). Mochi, the noodle shop's worst delivery ninja, has to
+get the village's stolen soup back before the hungry dead eat everything else.
 
-## Play from source
+![First look](docs/images/first-look.png)
 
-1. Install Godot: `brew install --cask godot`
-2. Run `godot --path .` in this folder, or import `project.godot` in Godot and press the play button.
+## Play
 
-## Layout
+You need [Rust](https://rustup.rs) 1.97 or newer. Nothing else.
 
-- `scripts/` game code (GDScript)
-- `audio/` generated music and sounds; rebuild with `python3 tools/make_audio.py`
-- `docs/DESIGN.md` story, look and rules
+```bash
+cargo run --release
+```
 
-All art is drawn by code and all audio is synthesised, so nothing here is third-party.
+The first build compiles the engine and takes a while. Later builds take seconds.
+
+If `cargo` is not found but Rust came from Homebrew, add it to your path first:
+
+```bash
+export PATH="/opt/homebrew/opt/rustup/bin:$PATH"
+```
+
+## Documentation
+
+| File | What it covers |
+| --- | --- |
+| [AGENTS.md](AGENTS.md) | How to work in this repository, for people and coding agents |
+| [docs/STATUS.md](docs/STATUS.md) | What works today and what comes next |
+| [docs/DESIGN.md](docs/DESIGN.md) | Story, look and rules of the game |
+
+All art is drawn by code in `src/art` and all audio is synthesised by
+`tools/make_audio.py`, so nothing in here is third-party.

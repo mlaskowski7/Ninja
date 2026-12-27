@@ -1,47 +1,57 @@
 # Ninja: design
 
+A bright, silly cartoon platformer with tight controls. Jokes in the drawing and
+the story, never in the handling.
+
 ## Story
 
-Every village keeps a shrine flame that guides its dead onward. Kurogane, the
-Iron Shogun, stole the flames to drive his machines, and without them the dead
-get back up: the Hollow. Kaji, last of the Ember Clan, carries the only flame
-left, hidden in a red scarf. The voice inside it is Ono, Kaji's dead master.
+For four hundred years the village of Nabe has kept one pot of soup simmering:
+the Eternal Broth. It is so good that even the dead come back once a year for a
+bowl, then go politely back to bed.
 
-1. **The Bamboo Road** (dusk). Kaji leaves the burnt shrine. The Hollow give
-   chase. Boss: the Gravekeeper, who was the village's own shrine guard.
-2. **Rooftops of the Ashen Moon** (night). Ninjas in the Shogun's pay. Their
-   captain, Suzu, is Kaji's sister, who sold the clan flame for a promise that
-   the Shogun would bring their master back. Boss: Suzu. She yields and teaches
-   Kaji the shadow dash.
-3. **The Iron Keep** (furnace red). Robots burning stolen souls. Boss:
-   Kurogane. Freeing the flames also means letting Ono go.
+Last night somebody stole the pot. Now the dead are up, unfed and furious. Only
+one ninja is left to fetch it back: **Mochi**, the noodle shop's worst delivery
+ninja, who has never once arrived on time.
 
-**The Old Road** is an endless run with a high score, in the spirit of the
-original game.
+| Chapter | World | Enemies | Boss |
+| --- | --- | --- | --- |
+| 1. The Bamboo Road | Golden morning, bamboo, mist | The Hungry: undead villagers in bibs | Big Gramps, first in the queue since 1626 |
+| 2. Lantern Night | Festival rooftops, giant moon | Express ninjas, a rival delivery firm | Suzu, Mochi's sister and the Express's star courier |
+| 3. The Steam Keep | Copper pipes, crimson sky | Kettlebots that spit hot bolts | Shogun Kurogane, a rice cooker the size of a house |
+
+The Shogun cannot taste anything. He stole the soup to find out what everyone
+was so happy about, and because nobody had ever invited him to dinner. The
+ending is a very long table with the village, the dead, the Express and one
+enormous rice cooker sitting at it.
+
+**Endless Delivery** is a score run in the spirit of the original game.
 
 ## Look
 
-Dark silhouettes against luminous layered skies. One saturated accent, the ember
-red-orange, belongs to Kaji and to whatever can be interacted with. Enemy danger
-is always shown by a glowing eye or weapon flash before the strike lands.
-Characters are jointed figures posed in code; the scarf is simulated cloth.
+- Thick dark outlines, flat colour, one soft shadow shape, one highlight.
+- Rayman-style bodies: big head, small body, floating hands and feet, no limbs.
+  This is funnier and lets code animate everything with squash and stretch.
+- Huge expressive eyes. Every character blinks, looks at its target and panics.
+- Backgrounds are light, hazy and low contrast so the characters always pop.
+- Mochi owns purple with a red scarf. Enemy danger is always orange-red.
+- Defeated enemies are fed, not killed: a blissful face, then a puff of steam.
 
 ## Feel
 
 - Forgiving input: coyote time, jump buffering, variable jump height.
 - Weight: hit-stop, camera shake, sparks and knockback on every hit.
-- Every attack is telegraphed and every threat has an answer: slide under,
-  jump over, cut down, or deflect.
-- Slashing a projectile sends it back.
-- Death costs seconds: shrines are frequent checkpoints and restart is instant.
+- Every attack is telegraphed and every threat has an answer: slide under, jump
+  over, cut down, or bat back.
+- Slashing a projectile returns it to its sender.
+- Failure costs seconds: noodle stands are frequent checkpoints.
 
 ## From the old game
 
-| Old | New |
+| Old game | This game |
 | --- | --- |
-| Jump, slide, melee, throw | Same verbs, plus combo, wall jump, deflect, dash |
-| Knife pickup unlocks throwing | Kunai found in chapter 1 |
-| Zombie chasing from the left | Horde chase sequences |
-| Enemy ninja, robot with gun | Chapters 2 and 3 |
-| Bushes slow you unless cut | Bramble that slows unless slashed |
-| Score, high score, save | Style score, endless mode, autosave |
+| Jump, slide, melee, throw | Same verbs, plus combo, double jump, deflect, dash |
+| Knife pickup unlocks throwing | Throwing chopsticks found in chapter 1 |
+| Zombie chasing from the left | Stampede sequences |
+| Enemy ninja, robot with a gun | Chapters 2 and 3 |
+| Bushes slow you unless cut | Sticky rice bushes, same rule |
+| Score, high score, save | Naruto swirls, endless mode, autosave |
