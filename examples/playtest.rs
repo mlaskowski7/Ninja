@@ -8,6 +8,7 @@ use bevy::render::view::screenshot::{Screenshot, save_to_disk};
 use ninja::game::body::{Body, Solid, SolidKind, Solids};
 use ninja::game::controls::{Controls, read_controls};
 use ninja::game::course::{Course, Thing};
+use ninja::game::foe::Foe;
 use ninja::game::hero::Hero;
 use ninja::game::hungry::{Hungry, Mood};
 use ninja::game::pickups::{Hazard, Journey};
@@ -202,7 +203,7 @@ fn play(
     solids: Res<Solids>,
     course: Res<Course>,
     player: Single<(&Hero, &Body, &Transform)>,
-    crowd: Query<(&Hungry, &Transform), With<Body>>,
+    crowd: Query<(&Foe, Option<&Hungry>, &Transform), With<Body>>,
     hazards: Query<(&Hazard, &Transform)>,
     mut controls: ResMut<Controls>,
 ) {
@@ -216,12 +217,9 @@ fn play(
                 && (placement.at.y - feet.y).abs() < 60.0
         })
     };
-    let foe = crowd.iter().find(|(hungry, place)| {
+    let foe = crowd.iter().find(|(foe, _, place)| {
         let offset = place.translation.truncate() - feet;
-        !hungry.is_fed()
-            && !hungry.is_steadfast()
-            && offset.x.abs() < 125.0
-            && offset.y.abs() < 90.0
+        !foe.is_fed() && !foe.is_steadfast() && offset.x.abs() < 125.0 && offset.y.abs() < 90.0
     });
     let is_pit_ahead = !has_floor(&solids.0, feet + Vec2::X * 45.0);
     let wants_air_jump = !body.is_grounded
@@ -239,38 +237,43 @@ fn play(
         || (body.is_against_wall && body.velocity.y < 0.0);
     controls.slide = body.is_grounded
         && (next_thing(Thing::HangingLog, 130.0) || next_thing(Thing::SwingingLog, 150.0));
-    if let Some((_, place)) = foe
+    if let Some((_, _, place)) = foe
         && body.is_grounded
     {
         controls.direction = (place.translation.x - feet.x).signum();
         controls.slash = true;
     }
-    let boss = crowd
-        .iter()
-        .find(|(hungry, _)| hungry.is_steadfast() && hungry.mood != Mood::Asleep);
-    if let Some((boss, place)) = boss {
+    let boss = crowd.iter().find(|(foe, hungry, _)| {
+        foe.is_steadfast()
+            && !foe.is_fed()
+            && hungry.is_none_or(|hungry| hungry.mood != Mood::Asleep)
+    });
+    if let Some((boss, hungry, place)) = boss {
         let offset = place.translation.truncate() - feet;
         let is_wave_near = hazards.iter().any(|(_, wave)| {
             let gap = wave.translation.truncate() - feet;
             gap.x.abs() < 120.0 && gap.y.abs() < 60.0
         });
-        face_boss(&mut controls, boss, offset);
-        controls.jump = !body.is_grounded && body.velocity.y < 0.0 && boss.is_biting()
+        let is_open = !boss.is_harmful
+            && hungry.is_none_or(|hungry| {
+                matches!(
+                    hungry.mood,
+                    Mood::Chase | Mood::Dizzy { .. } | Mood::Recover { .. }
+                )
+            });
+        face_boss(&mut controls, is_open, offset);
+        controls.jump = !body.is_grounded && body.velocity.y < 0.0 && boss.is_harmful
             || body.is_grounded && is_wave_near
-            || body.is_grounded && boss.is_biting() && offset.x.abs() < BOSS_REACH;
+            || body.is_grounded && boss.is_harmful && offset.x.abs() < BOSS_REACH;
     }
     controls.throw = hero.has_chopsticks
         && crowd
             .iter()
-            .any(|(_, place)| is_ahead(place.translation.x, 420.0));
+            .any(|(_, _, place)| is_ahead(place.translation.x, 420.0));
 }
 
-fn face_boss(controls: &mut Controls, boss: &Hungry, offset: Vec2) {
+fn face_boss(controls: &mut Controls, is_open: bool, offset: Vec2) {
     let toward = offset.x.signum();
-    let is_open = matches!(
-        boss.mood,
-        Mood::Chase | Mood::Dizzy { .. } | Mood::Recover { .. }
-    );
     controls.direction = if is_open && offset.x.abs() < 85.0 {
         0.0
     } else if is_open {

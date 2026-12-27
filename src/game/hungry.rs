@@ -3,6 +3,7 @@ use rand::Rng;
 
 use super::body::{Body, Solid, Solids};
 use super::effects::Burst;
+use super::foe::{Foe, Grit};
 use super::gallery::Gallery;
 use super::gramps::Gramps;
 use super::hero::Hero;
@@ -20,7 +21,6 @@ const RECOVER_SECONDS: f32 = 0.6;
 const STAGGER_SECONDS: f32 = 0.3;
 const FED_SECONDS: f32 = 0.75;
 const EDGE_PROBE: f32 = 26.0;
-const FLASH_SECONDS: f32 = 0.12;
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum Mood {
@@ -42,9 +42,7 @@ pub struct Hungry {
     villager: Villager,
     pub mood: Mood,
     pub facing: f32,
-    health: u8,
     stride: f32,
-    flash: f32,
 }
 
 struct Temperament {
@@ -94,9 +92,7 @@ impl Hungry {
             villager,
             mood: Mood::Wander,
             facing: -1.0,
-            health: temperament(villager).health,
             stride: 0.0,
-            flash: 0.0,
         }
     }
 
@@ -104,32 +100,20 @@ impl Hungry {
         Self { mood, ..self }
     }
 
-    pub fn hunger(&self) -> f32 {
-        f32::from(self.health) / f32::from(temperament(self.villager).health)
-    }
-
-    pub fn is_steadfast(&self) -> bool {
-        self.villager == Villager::BigGramps
-    }
-
-    pub fn is_fed(&self) -> bool {
-        matches!(self.mood, Mood::Fed { .. })
-    }
-
-    pub fn is_biting(&self) -> bool {
+    pub fn is_lunging(&self) -> bool {
         matches!(self.mood, Mood::Lunge { .. } | Mood::Leap)
     }
 
-    pub fn feed(&mut self, portion: u8) {
-        self.health = self.health.saturating_sub(portion);
-        self.flash = FLASH_SECONDS;
-        if self.health == 0 {
+    fn react(&mut self, foe: &mut Foe) {
+        if foe.is_fed() && !matches!(self.mood, Mood::Fed { .. }) {
             self.mood = Mood::Fed { left: FED_SECONDS };
-        } else if !self.is_steadfast() {
+        } else if foe.is_reeling && !foe.is_fed() {
             self.mood = Mood::Stagger {
                 left: STAGGER_SECONDS,
             };
         }
+        foe.is_reeling = false;
+        foe.is_harmful = self.is_lunging();
     }
 
     fn think(&mut self, to_hero: Vec2, seconds: f32) {
@@ -219,10 +203,16 @@ enum Part {
 
 pub fn plugin(app: &mut App) {
     app.add_systems(Update, think.in_set(Step::Think))
+        .add_systems(
+            Update,
+            react_to_food
+                .before(super::combat::bite)
+                .in_set(Step::Fight),
+        )
         .add_systems(Update, shamble.in_set(Step::Move))
         .add_systems(
             Update,
-            (calm_flashes, animate, show_feelings, leave_when_fed).in_set(Step::Show),
+            (animate, show_feelings, leave_when_fed).in_set(Step::Show),
         );
 }
 
@@ -241,6 +231,7 @@ pub fn spawn(commands: &mut Commands, gallery: &Gallery, villager: Villager, at:
     commands
         .spawn((
             Hungry::new(villager),
+            appetite(villager),
             Body::new(38.0 * size, 96.0 * size),
             Transform::from_translation(at.extend(5.0)),
             Visibility::default(),
@@ -265,6 +256,20 @@ pub fn spawn(commands: &mut Commands, gallery: &Gallery, villager: Villager, at:
                 });
         })
         .id()
+}
+
+fn appetite(villager: Villager) -> Foe {
+    let grit = match villager {
+        Villager::BigGramps => Grit::Steadfast,
+        Villager::Grandpa | Villager::Granny | Villager::Kid => Grit::Flinches,
+    };
+    Foe::new(temperament(villager).health, grit)
+}
+
+fn react_to_food(mut crowd: Query<(&mut Hungry, &mut Foe)>) {
+    for (mut hungry, mut foe) in &mut crowd {
+        hungry.react(&mut foe);
+    }
 }
 
 fn think(
@@ -479,34 +484,28 @@ fn blissful(part: Part, now: f32) -> Pose {
 
 fn show_feelings(
     gallery: Res<Gallery>,
-    crowd: Query<&Hungry, Changed<Hungry>>,
+    crowd: Query<(&Hungry, &Foe)>,
     parents: Query<&ChildOf>,
     mut parts: Query<(Entity, &Part, &mut Sprite)>,
 ) {
     for (entity, part, mut sprite) in &mut parts {
-        let Some(hungry) = parents
+        let Some((hungry, foe)) = parents
             .iter_ancestors(entity)
             .find_map(|ancestor| crowd.get(ancestor).ok())
         else {
             continue;
         };
         sprite.color = match hungry.mood {
-            _ if hungry.flash > 0.0 => Color::srgb(4.0, 4.0, 4.0),
+            _ if foe.is_flashing() => Color::srgb(4.0, 4.0, 4.0),
             Mood::Windup { .. } | Mood::Crouch { .. } => Color::srgb(1.25, 0.82, 0.72),
             Mood::Fed { left } => {
                 Color::WHITE.with_alpha((left / FED_SECONDS * 2.0).clamp(0.0, 1.0))
             }
             _ => Color::WHITE,
         };
-        if hungry.is_fed() && *part == Part::Head {
+        if foe.is_fed() && *part == Part::Head {
             sprite.image = gallery.hungry(hungry.villager).fed_head.image().clone();
         }
-    }
-}
-
-fn calm_flashes(time: Res<Time>, mut crowd: Query<&mut Hungry>) {
-    for mut hungry in &mut crowd {
-        hungry.flash -= time.delta_secs();
     }
 }
 
@@ -539,20 +538,24 @@ mod tests {
         assert_eq!(hungry.mood, Mood::Chase);
         hungry.think(nearby, 0.016);
         assert!(matches!(hungry.mood, Mood::Windup { .. }));
-        assert!(!hungry.is_biting());
+        assert!(!hungry.is_lunging());
         for _ in 0..40 {
             hungry.think(nearby, 0.016);
         }
-        assert!(hungry.is_biting());
+        assert!(hungry.is_lunging());
     }
 
     #[test]
-    fn grandpa_needs_three_portions() {
+    fn grandpa_staggers_until_his_third_portion() {
         let mut hungry = Hungry::new(Villager::Grandpa);
-        hungry.feed(1);
-        hungry.feed(1);
-        assert!(!hungry.is_fed());
-        hungry.feed(1);
-        assert!(hungry.is_fed());
+        let mut foe = appetite(Villager::Grandpa);
+        for _ in 0..2 {
+            foe.feed(1);
+            hungry.react(&mut foe);
+            assert!(matches!(hungry.mood, Mood::Stagger { .. }));
+        }
+        foe.feed(1);
+        hungry.react(&mut foe);
+        assert!(matches!(hungry.mood, Mood::Fed { .. }));
     }
 }

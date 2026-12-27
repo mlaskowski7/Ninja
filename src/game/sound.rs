@@ -33,7 +33,7 @@ pub enum Sound {
 #[derive(Message, Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Tune {
     Title,
-    Forest,
+    Level,
     Stampede,
     Boss,
 }
@@ -42,7 +42,7 @@ impl Tune {
     fn track(self) -> &'static str {
         match self {
             Self::Title => "music_title",
-            Self::Forest => "music_forest",
+            Self::Level => "music_forest",
             Self::Stampede => "music_keep",
             Self::Boss => "music_boss",
         }
@@ -87,7 +87,7 @@ impl Plugin for SoundPlugin {
         app.add_message::<Sound>()
             .add_message::<Tune>()
             .add_systems(OnEnter(Screen::Title), request(Tune::Title))
-            .add_systems(OnEnter(Screen::Playing), request(Tune::Forest));
+            .add_systems(OnEnter(Screen::Playing), request(Tune::Level));
         if self.presence == Presence::Hidden {
             return;
         }

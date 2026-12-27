@@ -142,7 +142,7 @@ fn charge(
             tunes.write(Tune::Stampede);
         }
         (Phase::Running, Phase::Sniffing { .. }) => {
-            tunes.write(Tune::Forest);
+            tunes.write(Tune::Level);
         }
         _ => {}
     }
@@ -238,7 +238,7 @@ fn start_over(
         return;
     }
     **stampede = Stampede::at(stampede.start);
-    tunes.write(Tune::Forest);
+    tunes.write(Tune::Level);
 }
 
 #[cfg(test)]

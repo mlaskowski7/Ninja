@@ -3,9 +3,9 @@ use bevy::prelude::*;
 use super::Step;
 use super::body::Body;
 use super::effects::{Burst, HitStop, Shake};
+use super::foe::Foe;
 use super::gallery::Gallery;
 use super::hero::{Action, Hero, SLASH_SECONDS};
-use super::hungry::Hungry;
 use super::pickups::Breakable;
 use super::sound::Sound;
 
@@ -17,7 +17,7 @@ const FINISHER: u8 = 2;
 
 #[derive(Message, Debug, Clone, Copy)]
 pub struct Serve {
-    pub villager: Entity,
+    pub foe: Entity,
     pub portion: u8,
     pub push: Vec2,
 }
@@ -44,7 +44,7 @@ pub fn plugin(app: &mut App) {
         .add_message::<Bump>()
         .add_systems(
             Update,
-            (draw_crescent, slash, bite, serve_villagers, bump_hero)
+            (draw_crescent, slash, bite, serve_foes, bump_hero)
                 .chain()
                 .in_set(Step::Fight),
         )
@@ -88,7 +88,7 @@ fn draw_crescent(
 
 fn slash(
     player: Single<(&Hero, &Transform)>,
-    crowd: Query<(Entity, &Hungry, &Body, &Transform)>,
+    crowd: Query<(Entity, &Foe, &Body, &Transform)>,
     breakables: Query<(Entity, &Breakable, &Transform)>,
     mut swing: ResMut<Swing>,
     mut servings: MessageWriter<Serve>,
@@ -108,15 +108,15 @@ fn slash(
         return;
     }
     let reach = slash_area(transform.translation.truncate(), hero.facing);
-    for (entity, hungry, body, place) in &crowd {
+    for (entity, foe, body, place) in &crowd {
         let is_touched = !reach
             .intersect(body.area(place.translation.truncate()))
             .is_empty();
-        if is_touched && !hungry.is_fed() && !swing.already_struck.contains(&entity) {
+        if is_touched && !foe.is_fed() && !swing.already_struck.contains(&entity) {
             swing.already_struck.push(entity);
             let strength = if index == FINISHER { 1.7 } else { 1.0 };
             servings.write(Serve {
-                villager: entity,
+                foe: entity,
                 portion: 1,
                 push: vec2(hero.facing * 260.0, 150.0) * strength,
             });
@@ -132,16 +132,16 @@ fn slash(
     }
 }
 
-fn slash_area(feet: Vec2, facing: f32) -> Rect {
+pub fn slash_area(feet: Vec2, facing: f32) -> Rect {
     Rect::from_center_size(
         feet + vec2(facing * SLASH_REACH.x * 0.45, 44.0),
         SLASH_REACH,
     )
 }
 
-fn bite(
+pub fn bite(
     player: Single<(&Hero, &Body, &Transform)>,
-    crowd: Query<(&Hungry, &Body, &Transform), Without<Hero>>,
+    crowd: Query<(&Foe, &Body, &Transform), Without<Hero>>,
     mut bumps: MessageWriter<Bump>,
 ) {
     let (hero, body, transform) = *player;
@@ -149,8 +149,8 @@ fn bite(
         return;
     }
     let target = body.area(transform.translation.truncate());
-    let biter = crowd.iter().find(|(hungry, teeth, place)| {
-        hungry.is_biting()
+    let biter = crowd.iter().find(|(foe, teeth, place)| {
+        foe.is_harmful
             && !target
                 .intersect(teeth.area(place.translation.truncate()))
                 .is_empty()
@@ -162,32 +162,28 @@ fn bite(
     }
 }
 
-pub fn serve_villagers(
+pub fn serve_foes(
     mut servings: MessageReader<Serve>,
-    mut crowd: Query<(&mut Hungry, &mut Body, &Transform)>,
+    mut crowd: Query<(&mut Foe, &mut Body, &Transform)>,
     mut stop: ResMut<HitStop>,
     mut shake: ResMut<Shake>,
     mut bursts: MessageWriter<Burst>,
     mut sounds: MessageWriter<Sound>,
 ) {
     for serving in servings.read() {
-        let Ok((mut hungry, mut body, transform)) = crowd.get_mut(serving.villager) else {
+        let Ok((mut foe, mut body, transform)) = crowd.get_mut(serving.foe) else {
             continue;
         };
-        hungry.feed(serving.portion);
-        if !hungry.is_steadfast() {
+        foe.feed(serving.portion);
+        if !foe.is_steadfast() {
             body.velocity = serving.push;
         }
         bursts.write(Burst::Sparks(
             transform.translation.truncate() + Vec2::Y * 50.0,
         ));
-        sounds.write(if hungry.is_fed() {
-            Sound::Fed
-        } else {
-            Sound::Hit
-        });
-        stop.freeze(if hungry.is_fed() { 0.1 } else { 0.055 });
-        shake.jolt(if hungry.is_fed() { 0.5 } else { 0.32 });
+        sounds.write(if foe.is_fed() { Sound::Fed } else { Sound::Hit });
+        stop.freeze(if foe.is_fed() { 0.1 } else { 0.055 });
+        shake.jolt(if foe.is_fed() { 0.5 } else { 0.32 });
     }
 }
 

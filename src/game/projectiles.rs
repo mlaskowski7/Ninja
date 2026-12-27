@@ -3,9 +3,9 @@ use bevy::prelude::*;
 use super::body::{Body, SolidKind, Solids};
 use super::combat::Serve;
 use super::effects::Burst;
+use super::foe::Foe;
 use super::gallery::Gallery;
 use super::hero::ThrowChopsticks;
-use super::hungry::Hungry;
 use super::sound::Sound;
 use super::{Screen, Step};
 
@@ -50,7 +50,7 @@ fn fly(
     time: Res<Time>,
     solids: Res<Solids>,
     mut chopsticks: Query<(Entity, &mut Chopsticks, &mut Transform)>,
-    crowd: Query<(Entity, &Hungry, &Body, &Transform), Without<Chopsticks>>,
+    crowd: Query<(Entity, &Foe, &Body, &Transform), Without<Chopsticks>>,
     mut servings: MessageWriter<Serve>,
     mut bursts: MessageWriter<Burst>,
     mut sounds: MessageWriter<Sound>,
@@ -60,15 +60,15 @@ fn fly(
         transform.translation.x += flight.facing * FLIGHT_SPEED * time.delta_secs();
         let spot = transform.translation.truncate();
         let tip = Rect::from_center_size(spot, TIP_SIZE);
-        let target = crowd.iter().find(|(_, hungry, body, place)| {
-            !hungry.is_fed()
+        let target = crowd.iter().find(|(_, foe, body, place)| {
+            !foe.is_fed()
                 && !tip
                     .intersect(body.area(place.translation.truncate()))
                     .is_empty()
         });
-        if let Some((villager, ..)) = target {
+        if let Some((foe, ..)) = target {
             servings.write(Serve {
-                villager,
+                foe,
                 portion: 1,
                 push: vec2(flight.facing * 170.0, 90.0),
             });

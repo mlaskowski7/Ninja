@@ -1,11 +1,13 @@
 pub mod body;
 pub mod controls;
 pub mod course;
+pub mod foe;
 pub mod gallery;
 pub mod hero;
 pub mod hungry;
 pub mod pickups;
 
+mod arena;
 mod backdrop;
 mod camera;
 mod cast;
@@ -116,6 +118,8 @@ impl Plugin for GamePlugin {
         .add_plugins((
             story::plugin,
             chat::plugin,
+            foe::plugin,
+            arena::plugin,
             gramps::plugin,
             stampede::plugin,
             keycaps::plugin,
