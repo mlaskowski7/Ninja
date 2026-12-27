@@ -1,0 +1,142 @@
+use std::{fs, path::Path};
+
+use anyhow::Context;
+use ninja::art::{
+    Canvas, HungryArt, ItemArt, MochiArt, SceneryArt, TERRAIN_MARGIN, TerrainStyle, Villager,
+    paint_terrain,
+};
+
+const SHEET_FOLDER: &str = "target/art";
+
+fn main() -> anyhow::Result<()> {
+    fs::create_dir_all(SHEET_FOLDER).context("creating the art sheet folder")?;
+    save(&scene(), "scene")?;
+    save(&items(), "items")
+}
+
+fn save(canvas: &Canvas, name: &str) -> anyhow::Result<()> {
+    let path = Path::new(SHEET_FOLDER).join(name).with_extension("png");
+    canvas
+        .pixmap()
+        .save_png(&path)
+        .with_context(|| format!("saving {}", path.display()))
+}
+
+fn scene() -> Canvas {
+    let mut sheet = Canvas::top_left(1280.0, 720.0);
+    let scenery = SceneryArt::bamboo_road();
+    for layer in [
+        &scenery.sky,
+        &scenery.mountains,
+        &scenery.hills,
+        &scenery.grove,
+    ] {
+        sheet.stamp(layer, (800.0, 380.0), 0.0);
+    }
+    stamp_ground(&mut sheet, (-30.0, 560.0), (900.0, 220.0));
+    stamp_ground(&mut sheet, (980.0, 500.0), (400.0, 260.0));
+    stamp_ground(&mut sheet, (520.0, 350.0), (200.0, 44.0));
+    let items = ItemArt::paint();
+    sheet.stamp(&items.noodle_stand, (150.0, 476.0), 0.0);
+    sheet.stamp(&items.sticky_bush, (690.0, 527.0), 0.0);
+    sheet.stamp(&items.sawhorse, (1100.0, 470.0), 0.0);
+    for (x, y) in [(560.0, 310.0), (620.0, 295.0), (680.0, 310.0)] {
+        sheet.stamp(&items.naruto, (x, y), 0.0);
+    }
+    stamp_mochi(&mut sheet, (380.0, 560.0));
+    for (index, villager) in Villager::ALL.into_iter().enumerate() {
+        stamp_hungry(&mut sheet, villager, (510.0 + index as f32 * 95.0, 560.0));
+    }
+    sheet.stamp(&scenery.foreground, (800.0, 420.0), 0.0);
+    sheet
+}
+
+fn stamp_ground(sheet: &mut Canvas, (x, y): (f32, f32), size: (f32, f32)) {
+    let ground = paint_terrain(size, TerrainStyle::BAMBOO_ROAD, x as u64);
+    let (width, height) = ground.units();
+    let center = (
+        x - TERRAIN_MARGIN + width / 2.0,
+        y - TERRAIN_MARGIN + height / 2.0,
+    );
+    sheet.stamp(&ground, center, 0.0);
+}
+
+fn stamp_mochi(sheet: &mut Canvas, (x, y): (f32, f32)) {
+    let art = MochiArt::paint();
+    sheet.stamp(&art.sword, (x - 20.0, y - 34.0), 200.0);
+    sheet.stamp(&art.hand, (x - 20.0, y - 22.0), 0.0);
+    for link in 0..9 {
+        let position = (
+            x - 8.0 - link as f32 * 7.0,
+            y - 40.0 - (link as f32 * 0.8).sin() * 4.0,
+        );
+        sheet.stamp(&art.scarf_shadow, position, 0.0);
+    }
+    for link in 0..9 {
+        let position = (
+            x - 8.0 - link as f32 * 7.0,
+            y - 41.0 - (link as f32 * 0.8).sin() * 4.0,
+        );
+        sheet.stamp(&art.scarf_link, position, 0.0);
+    }
+    sheet.stamp(&art.foot, (x - 9.0, y - 7.0), 0.0);
+    sheet.stamp(&art.foot, (x + 12.0, y - 7.0), 0.0);
+    sheet.stamp(&art.body, (x, y - 26.0), 0.0);
+    sheet.stamp(&art.head, (x + 3.0, y - 62.0), 0.0);
+    sheet.stamp(&art.eyes_open, (x + 20.0, y - 60.0), 0.0);
+    sheet.stamp(&art.hand, (x + 22.0, y - 26.0), 0.0);
+}
+
+fn stamp_hungry(sheet: &mut Canvas, villager: Villager, (x, y): (f32, f32)) {
+    let art = HungryArt::paint(villager);
+    sheet.stamp(&art.foot, (x + 10.0, y - 6.0), 0.0);
+    sheet.stamp(&art.foot, (x - 10.0, y - 6.0), 0.0);
+    sheet.stamp(&art.body, (x, y - 28.0), 0.0);
+    sheet.stamp(&art.jaw, (x + 3.0, y - 50.0), 6.0);
+    sheet.stamp(&art.head, (x, y - 72.0), 0.0);
+    sheet.stamp(&art.hand, (x + 30.0, y - 40.0), -10.0);
+    sheet.stamp(&art.hand, (x + 24.0, y - 28.0), 10.0);
+}
+
+fn items() -> Canvas {
+    let art = ItemArt::paint();
+    let mochi = MochiArt::paint();
+    let hungry = HungryArt::paint(Villager::Granny);
+    let mut sheet = Canvas::top_left(1000.0, 460.0);
+    sheet.fill(
+        &ninja::art::Shape::rounded_rect((500.0, 230.0), (1000.0, 460.0), 1.0),
+        tiny_skia::Color::from_rgba8(140, 200, 220, 255),
+    );
+    let row = [
+        &art.chopsticks,
+        &art.naruto,
+        &art.onigiri,
+        &art.onigiri_eaten,
+        &art.log,
+        &art.slash,
+        &art.spark,
+        &art.steam,
+        &art.leaf,
+        &mochi.sword,
+        &mochi.head,
+        &mochi.eyes_open,
+        &mochi.eyes_blink,
+        &mochi.eyes_fierce,
+        &mochi.eyes_hurt,
+        &mochi.body,
+        &mochi.hand,
+        &mochi.foot,
+        &hungry.head,
+        &hungry.fed_head,
+        &hungry.jaw,
+        &art.noodle_stand,
+    ];
+    for (index, canvas) in row.into_iter().enumerate() {
+        let position = (
+            70.0 + (index % 8) as f32 * 122.0,
+            70.0 + (index / 8) as f32 * 145.0,
+        );
+        sheet.stamp(canvas, position, 0.0);
+    }
+    sheet
+}
