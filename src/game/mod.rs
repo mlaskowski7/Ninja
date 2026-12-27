@@ -2,22 +2,25 @@ pub mod body;
 pub mod controls;
 pub mod course;
 pub mod gallery;
+pub mod hero;
 pub mod hungry;
-pub mod mochi;
 pub mod pickups;
 
 mod backdrop;
 mod camera;
+mod cast;
 mod chapter_one;
+mod chat;
 mod combat;
 mod effects;
 mod gramps;
+mod hero_rig;
 mod hud;
 mod keycaps;
-mod mochi_rig;
 mod projectiles;
 mod rig;
 mod scarf;
+mod script;
 mod sound;
 mod stage;
 mod stampede;
@@ -29,6 +32,7 @@ mod toys;
 mod whispers;
 
 use bevy::prelude::*;
+use bevy::render::pipelined_rendering::PipelinedRenderingPlugin;
 
 pub use chapter_one::bamboo_road;
 
@@ -75,10 +79,15 @@ impl Plugin for GamePlugin {
             visible: self.presence == Presence::OnScreen,
             ..default()
         };
-        app.add_plugins(DefaultPlugins.set(WindowPlugin {
-            primary_window: Some(window),
-            ..default()
-        }))
+        app.add_plugins(
+            DefaultPlugins
+                .set(WindowPlugin {
+                    primary_window: Some(window),
+                    ..default()
+                })
+                // Its shutdown sometimes deadlocks on macOS and leaves the app hanging after quit.
+                .disable::<PipelinedRenderingPlugin>(),
+        )
         .init_state::<Screen>()
         .configure_sets(
             Update,
@@ -103,7 +112,10 @@ impl Plugin for GamePlugin {
             effects::plugin,
             rig::plugin,
             title::plugin,
+        ))
+        .add_plugins((
             story::plugin,
+            chat::plugin,
             gramps::plugin,
             stampede::plugin,
             keycaps::plugin,
@@ -113,8 +125,8 @@ impl Plugin for GamePlugin {
         ))
         .add_plugins((
             stage::plugin,
-            mochi::plugin,
-            mochi_rig::plugin,
+            hero::plugin,
+            hero_rig::plugin,
             scarf::plugin,
             hungry::plugin,
             projectiles::plugin,

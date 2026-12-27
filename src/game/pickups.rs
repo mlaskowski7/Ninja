@@ -3,7 +3,7 @@ use bevy::prelude::*;
 use super::body::Body;
 use super::combat::Bump;
 use super::effects::Burst;
-use super::mochi::{MAX_ONIGIRI, Mochi};
+use super::hero::{Hero, MAX_ONIGIRI};
 use super::sound::Sound;
 use super::story::Tale;
 use super::whispers::Whisper;
@@ -83,13 +83,13 @@ fn whisper(words: &'static str, spot: Vec2) -> Whisper {
 fn collect(
     mut commands: Commands,
     mut journey: ResMut<Journey>,
-    player: Single<(&mut Mochi, &Body, &Transform)>,
+    player: Single<(&mut Hero, &Body, &Transform)>,
     pickups: Query<(Entity, &Pickup, &Transform)>,
     mut bursts: MessageWriter<Burst>,
     mut sounds: MessageWriter<Sound>,
     mut whispers: MessageWriter<Whisper>,
 ) {
-    let (mut mochi, body, transform) = player.into_inner();
+    let (mut hero, body, transform) = player.into_inner();
     let reach = body.area(transform.translation.truncate());
     for (entity, pickup, place) in &pickups {
         let spot = place.translation.truncate();
@@ -108,12 +108,12 @@ fn collect(
                 sounds.write(Sound::FishCake);
             }
             Pickup::Onigiri => {
-                mochi.onigiri = (mochi.onigiri + 1).min(MAX_ONIGIRI);
+                hero.onigiri = (hero.onigiri + 1).min(MAX_ONIGIRI);
                 whispers.write(whisper("Rice ball! +1 health", spot));
                 sounds.write(Sound::Unlock);
             }
             Pickup::Chopsticks => {
-                mochi.has_chopsticks = true;
+                hero.has_chopsticks = true;
                 whispers.write(whisper("Throwing chopsticks!", spot));
                 sounds.write(Sound::Unlock);
             }
@@ -124,12 +124,12 @@ fn collect(
 }
 
 fn stumble(
-    player: Single<(&Mochi, &Body, &Transform)>,
+    player: Single<(&Hero, &Body, &Transform)>,
     hazards: Query<(&Hazard, &Transform)>,
     mut bumps: MessageWriter<Bump>,
 ) {
-    let (mochi, body, transform) = *player;
-    if !mochi.is_vulnerable() {
+    let (hero, body, transform) = *player;
+    if !hero.is_vulnerable() {
         return;
     }
     let reach = body.area(transform.translation.truncate());
@@ -146,17 +146,17 @@ fn stumble(
 
 fn stick(
     mut commands: Commands,
-    player: Single<(&mut Mochi, &Body, &Transform)>,
+    player: Single<(&mut Hero, &Body, &Transform)>,
     bushes: Query<(Entity, &Breakable, &Transform), With<StickyBush>>,
     mut bursts: MessageWriter<Burst>,
     mut whispers: MessageWriter<Whisper>,
 ) {
-    let (mut mochi, body, transform) = player.into_inner();
+    let (mut hero, body, transform) = player.into_inner();
     let reach = body.area(transform.translation.truncate());
     for (entity, bush, place) in &bushes {
         let spot = place.translation.truncate();
         if !bush.area(spot).intersect(reach).is_empty() {
-            mochi.sticky = STICKY_SECONDS;
+            hero.sticky = STICKY_SECONDS;
             whispers.write(whisper("So... sticky...", spot));
             bursts.write(Burst::Steam(spot));
             commands.entity(entity).despawn();
@@ -166,13 +166,13 @@ fn stick(
 
 fn warm_stand(
     mut journey: ResMut<Journey>,
-    player: Single<(&mut Mochi, &Transform)>,
-    mut stands: Query<(&mut NoodleStand, &Transform), Without<Mochi>>,
+    player: Single<(&mut Hero, &Transform)>,
+    mut stands: Query<(&mut NoodleStand, &Transform), Without<Hero>>,
     mut bursts: MessageWriter<Burst>,
     mut sounds: MessageWriter<Sound>,
     mut whispers: MessageWriter<Whisper>,
 ) {
-    let (mut mochi, transform) = player.into_inner();
+    let (mut hero, transform) = player.into_inner();
     let chest = transform.translation.truncate() + Vec2::Y * 40.0;
     for (mut stand, place) in &mut stands {
         let spot = place.translation.truncate();
@@ -180,7 +180,7 @@ fn warm_stand(
         if is_visiting && *stand == NoodleStand::Cold {
             *stand = NoodleStand::Steaming;
             journey.checkpoint = vec2(spot.x, spot.y - STAND_SIZE.y / 2.0);
-            mochi.onigiri = MAX_ONIGIRI;
+            hero.onigiri = MAX_ONIGIRI;
             bursts.write(Burst::Steam(spot));
             sounds.write(Sound::Checkpoint);
             whispers.write(whisper("Hot noodles! Checkpoint", spot));
@@ -191,7 +191,7 @@ fn warm_stand(
 fn arrive(
     time: Res<Time>,
     mut journey: ResMut<Journey>,
-    mochi: Single<&Transform, With<Mochi>>,
+    hero: Single<&Transform, With<Hero>>,
     finish: Query<&Transform, With<Finish>>,
     mut tale: ResMut<Tale>,
     mut screen: ResMut<NextState<Screen>>,
@@ -199,7 +199,7 @@ fn arrive(
     journey.seconds += time.delta_secs();
     if finish
         .iter()
-        .any(|gate| mochi.translation.x >= gate.translation.x)
+        .any(|gate| hero.translation.x >= gate.translation.x)
     {
         *tale = Tale::epilogue();
         screen.set(Screen::Story);

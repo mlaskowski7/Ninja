@@ -4,7 +4,7 @@ use bevy::prelude::*;
 use bevy::render::render_resource::{Extent3d, TextureDimension, TextureFormat};
 
 use crate::art::{
-    Canvas, HungryArt, ItemArt, MochiArt, PIXELS_PER_UNIT, SceneryArt, ScenicArt, Villager,
+    Canvas, HungryArt, ItemArt, NinjaArt, Outfit, PIXELS_PER_UNIT, SceneryArt, ScenicArt, Villager,
 };
 
 #[derive(Debug, Clone)]
@@ -79,22 +79,24 @@ macro_rules! pictures {
     };
 }
 
-pictures!(MochiPictures from MochiArt {
+pictures!(NinjaPictures from NinjaArt {
     head, eyes_open, eyes_blink, eyes_fierce, eyes_hurt, body, hand, foot, sword, scarf_link, scarf_shadow,
 });
 pictures!(HungryPictures from HungryArt { head, fed_head, jaw, body, hand, foot });
 pictures!(ItemPictures from ItemArt {
     chopsticks, fish_cake, onigiri, onigiri_eaten, noodle_stand, lantern_glow, sticky_bush,
-    sawhorse, log, slash, spark, steam, leaf, gate, sign, panel, shockwave, auntie,
+    sawhorse, log, slash, spark, steam, leaf, gate, sign, panel, shockwave,
 });
 pictures!(ScenicPictures from ScenicArt {
     stone_lantern, boulder, flowers, bunting, drum, cushion, teacup, small_key, wide_key,
+    pot, chat_panel, auntie,
 });
 pictures!(SceneryPictures from SceneryArt { sky, mountains, hills, grove, foreground });
 
 #[derive(Resource, Debug)]
 pub struct Gallery {
-    pub mochi: MochiPictures,
+    pub hero: NinjaPictures,
+    pub suzu: NinjaPictures,
     pub items: ItemPictures,
     pub scenic: ScenicPictures,
     pub scenery: SceneryPictures,
@@ -120,7 +122,8 @@ impl FromWorld for Gallery {
             })
             .collect();
         Self {
-            mochi: MochiPictures::develop(&MochiArt::paint(), &mut images),
+            hero: NinjaPictures::develop(&NinjaArt::paint(Outfit::HERO), &mut images),
+            suzu: NinjaPictures::develop(&NinjaArt::paint(Outfit::SUZU), &mut images),
             items: ItemPictures::develop(&ItemArt::paint(), &mut images),
             scenic: ScenicPictures::develop(&ScenicArt::paint(), &mut images),
             scenery: SceneryPictures::develop(&SceneryArt::bamboo_road(), &mut images),

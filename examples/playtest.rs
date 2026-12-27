@@ -8,14 +8,14 @@ use bevy::render::view::screenshot::{Screenshot, save_to_disk};
 use ninja::game::body::{Body, Solid, SolidKind, Solids};
 use ninja::game::controls::{Controls, read_controls};
 use ninja::game::course::{Course, Thing};
+use ninja::game::hero::Hero;
 use ninja::game::hungry::{Hungry, Mood};
-use ninja::game::mochi::Mochi;
 use ninja::game::pickups::{Hazard, Journey};
 use ninja::game::{GamePlugin, Presence, Screen, Step};
 
 const PHOTO_EVERY_SECONDS: f32 = 1.7;
 const TITLE_SECONDS: f32 = 2.0;
-const PAGE_SECONDS: f32 = 0.3;
+const PAGE_SECONDS: f32 = 0.85;
 const TEA_AFTER_SECONDS: f32 = 2.0;
 const TEA_SECONDS: f32 = 8.0;
 const RESULTS_SECONDS: f32 = 1.5;
@@ -129,7 +129,7 @@ fn skip_ahead(
     scene: Res<Scene>,
     course: Res<Course>,
     mut journey: ResMut<Journey>,
-    mut player: Query<&mut Transform, With<Mochi>>,
+    mut player: Query<&mut Transform, With<Hero>>,
 ) {
     let Some(spot) = scene
         .landmark()
@@ -182,7 +182,7 @@ fn stop_at_scene_end(
     scene: Res<Scene>,
     course: Res<Course>,
     journey: Res<Journey>,
-    player: Single<&Transform, With<Mochi>>,
+    player: Single<&Transform, With<Hero>>,
     mut exit: MessageWriter<AppExit>,
 ) {
     let end = match *scene {
@@ -201,12 +201,12 @@ fn stop_at_scene_end(
 fn play(
     solids: Res<Solids>,
     course: Res<Course>,
-    player: Single<(&Mochi, &Body, &Transform)>,
+    player: Single<(&Hero, &Body, &Transform)>,
     crowd: Query<(&Hungry, &Transform), With<Body>>,
     hazards: Query<(&Hazard, &Transform)>,
     mut controls: ResMut<Controls>,
 ) {
-    let (mochi, body, transform) = *player;
+    let (hero, body, transform) = *player;
     let feet = transform.translation.truncate();
     let is_ahead = |x: f32, reach: f32| (0.0..reach).contains(&(x - feet.x));
     let next_thing = |wanted: Thing, reach: f32| {
@@ -259,7 +259,7 @@ fn play(
             || body.is_grounded && is_wave_near
             || body.is_grounded && boss.is_biting() && offset.x.abs() < BOSS_REACH;
     }
-    controls.throw = mochi.has_chopsticks
+    controls.throw = hero.has_chopsticks
         && crowd
             .iter()
             .any(|(_, place)| is_ahead(place.translation.x, 420.0));
@@ -334,7 +334,7 @@ fn celebrate(
 
 fn give_up(
     time: Res<Time<Real>>,
-    player: Query<&Transform, With<Mochi>>,
+    player: Query<&Transform, With<Hero>>,
     mut exit: MessageWriter<AppExit>,
 ) {
     if time.elapsed_secs() > PATIENCE_SECONDS {

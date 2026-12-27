@@ -1,6 +1,7 @@
 use bevy::prelude::*;
 
 use super::body::{Solid, SolidKind};
+use super::cast::Speaker;
 use crate::art::Villager;
 
 pub const GROUND_DEPTH: f32 = 420.0;
@@ -22,6 +23,8 @@ pub enum Thing {
     BigGramps,
     Stampede,
     Sign(&'static str),
+    Chat(Speaker, &'static str),
+    Suzu(&'static str),
     Finish,
 }
 

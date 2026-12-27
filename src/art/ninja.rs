@@ -1,8 +1,28 @@
 use super::canvas::{Canvas, Shape};
 use super::palette::{GOLD, HOOD, HOOD_DARK, INK, SCARF, SKIN, STEEL, WHITE, rgb, rgba};
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Outfit {
+    pub cloth: u32,
+    pub trim: u32,
+    pub scarf: u32,
+}
+
+impl Outfit {
+    pub const HERO: Self = Self {
+        cloth: HOOD,
+        trim: HOOD_DARK,
+        scarf: SCARF,
+    };
+    pub const SUZU: Self = Self {
+        cloth: 0x2fb3a6,
+        trim: 0x14606b,
+        scarf: GOLD,
+    };
+}
+
 #[derive(Debug)]
-pub struct MochiArt {
+pub struct NinjaArt {
     pub head: Canvas,
     pub eyes_open: Canvas,
     pub eyes_blink: Canvas,
@@ -16,27 +36,27 @@ pub struct MochiArt {
     pub scarf_shadow: Canvas,
 }
 
-impl MochiArt {
-    pub fn paint() -> Self {
+impl NinjaArt {
+    pub fn paint(outfit: Outfit) -> Self {
         Self {
-            head: head(),
+            head: head(outfit),
             eyes_open: eyes(open_eye),
             eyes_blink: eyes(closed_eye),
             eyes_fierce: eyes(fierce_eye),
             eyes_hurt: eyes_hurt(),
-            body: body(),
-            hand: hand(),
-            foot: foot(),
+            body: body(outfit),
+            hand: hand(outfit),
+            foot: foot(outfit),
             sword: sword(),
-            scarf_link: disc(SCARF),
+            scarf_link: disc(outfit.scarf),
             scarf_shadow: disc(INK),
         }
     }
 }
 
-fn head() -> Canvas {
+fn head(outfit: Outfit) -> Canvas {
     let mut canvas = Canvas::centered(110.0, 96.0);
-    headband_tails(&mut canvas);
+    headband_tails(&mut canvas, outfit);
     let hood = Shape::blob(&[
         (-31.0, 6.0),
         (-31.0, -14.0),
@@ -50,7 +70,7 @@ fn head() -> Canvas {
         (0.0, 29.0),
         (-22.0, 23.0),
     ]);
-    canvas.toon_with(&hood, HOOD, |clip| {
+    canvas.toon_with(&hood, outfit.cloth, |clip| {
         clip.shine((-8.0, -25.0), (11.0, 4.5));
         let face = Shape::blob(&[
             (-6.0, 1.0),
@@ -65,17 +85,17 @@ fn head() -> Canvas {
         clip.stroke(&face, rgb(INK), 2.8);
         let band = Shape::curve(&[(-34.0, -8.0), (-10.0, -14.0), (14.0, -17.0), (36.0, -13.0)]);
         clip.stroke(&band, rgb(INK), 15.0);
-        clip.stroke(&band, rgb(HOOD_DARK), 9.5);
+        clip.stroke(&band, rgb(outfit.trim), 9.5);
     });
     headband_plate(&mut canvas);
     canvas
 }
 
-fn headband_tails(canvas: &mut Canvas) {
+fn headband_tails(canvas: &mut Canvas, outfit: Outfit) {
     let long_tail = Shape::blob(&[(-28.0, -9.0), (-42.0, -14.0), (-52.0, -8.0), (-41.0, -4.0)]);
     let short_tail = Shape::blob(&[(-28.0, -5.0), (-40.0, 0.0), (-46.0, 9.0), (-33.0, 5.0)]);
-    canvas.toon(&short_tail, HOOD_DARK);
-    canvas.toon(&long_tail, HOOD_DARK);
+    canvas.toon(&short_tail, outfit.trim);
+    canvas.toon(&long_tail, outfit.trim);
 }
 
 fn headband_plate(canvas: &mut Canvas) {
@@ -144,7 +164,7 @@ fn eyes_hurt() -> Canvas {
     canvas
 }
 
-fn body() -> Canvas {
+fn body(outfit: Outfit) -> Canvas {
     let mut canvas = Canvas::centered(48.0, 46.0);
     let torso = Shape::blob(&[
         (-13.0, -14.0),
@@ -154,9 +174,9 @@ fn body() -> Canvas {
         (-12.0, 16.0),
         (-16.0, 4.0),
     ]);
-    canvas.toon_with(&torso, HOOD, |clip| {
+    canvas.toon_with(&torso, outfit.cloth, |clip| {
         let lapel = Shape::curve(&[(-2.0, -18.0), (8.0, -4.0), (15.0, 6.0)]);
-        clip.stroke(&lapel, rgb(HOOD_DARK), 5.0);
+        clip.stroke(&lapel, rgb(outfit.trim), 5.0);
         let belt = Shape::curve(&[(-18.0, 7.0), (0.0, 9.5), (18.0, 7.0)]);
         clip.stroke(&belt, rgb(INK), 9.5);
         clip.stroke(&belt, rgb(GOLD), 5.0);
@@ -164,16 +184,16 @@ fn body() -> Canvas {
     canvas
 }
 
-fn hand() -> Canvas {
+fn hand(outfit: Outfit) -> Canvas {
     let mut canvas = Canvas::centered(24.0, 24.0);
     canvas.toon_with(&Shape::circle((0.0, 0.0), 8.2), SKIN, |clip| {
         let cuff = Shape::curve(&[(-9.0, -8.0), (-6.0, 0.0), (-9.0, 8.0)]);
-        clip.stroke(&cuff, rgb(HOOD_DARK), 7.0);
+        clip.stroke(&cuff, rgb(outfit.trim), 7.0);
     });
     canvas
 }
 
-fn foot() -> Canvas {
+fn foot(outfit: Outfit) -> Canvas {
     let mut canvas = Canvas::centered(34.0, 24.0);
     let boot = Shape::blob(&[
         (-10.0, -7.0),
@@ -183,7 +203,7 @@ fn foot() -> Canvas {
         (-10.0, 7.0),
         (-12.0, 0.0),
     ]);
-    canvas.toon_with(&boot, HOOD_DARK, |clip| {
+    canvas.toon_with(&boot, outfit.trim, |clip| {
         let sole = Shape::curve(&[(-14.0, 7.0), (14.0, 7.0)]);
         clip.stroke(&sole, rgb(STEEL), 4.0);
     });

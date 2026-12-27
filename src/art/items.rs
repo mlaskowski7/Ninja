@@ -1,6 +1,5 @@
 use std::f32::consts::TAU;
 
-use super::auntie::auntie;
 use super::canvas::{Canvas, Shape};
 use super::palette::{GOLD, INK, SCARF, STEEL, WHITE, rgb, rgba};
 
@@ -28,7 +27,6 @@ pub struct ItemArt {
     pub sign: Canvas,
     pub panel: Canvas,
     pub shockwave: Canvas,
-    pub auntie: Canvas,
 }
 
 impl ItemArt {
@@ -51,7 +49,6 @@ impl ItemArt {
             sign: sign(),
             panel: panel(),
             shockwave: shockwave(),
-            auntie: auntie(),
         }
     }
 }

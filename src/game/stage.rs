@@ -4,16 +4,17 @@ use rand::{Rng, SeedableRng};
 
 use super::body::{Body, Solid, SolidKind, Solids};
 use super::chapter_one;
+use super::chat::Chat;
 use super::course::{Course, Placement, Thing};
 use super::effects::Burst;
 use super::gallery::{Gallery, Picture};
-use super::mochi::{Action, MAX_ONIGIRI, Mochi};
+use super::hero::{Action, Hero, MAX_ONIGIRI};
 use super::pickups::{
     Bobbing, Breakable, Finish, Hazard, Journey, NoodleStand, Pickup, StickyBush,
 };
 use super::text::label;
 use super::toys::{Drum, Pendulum};
-use super::{Screen, Step, gramps, hungry, mochi_rig, stampede};
+use super::{Screen, Step, chat, gramps, hero_rig, hungry, stampede};
 use crate::art::{TERRAIN_MARGIN, TerrainStyle, paint_terrain};
 
 const START: Vec2 = vec2(110.0, 4.0);
@@ -51,7 +52,7 @@ fn build_stage(mut commands: Commands, gallery: Res<Gallery>, mut images: ResMut
     for placement in &course.placements {
         spawn_thing(&mut commands, &gallery, *placement);
     }
-    spawn_mochi(&mut commands, &gallery);
+    spawn_hero(&mut commands, &gallery);
     commands.insert_resource(Journey {
         checkpoint: START,
         fish_cake_total: count_fish_cake(&course),
@@ -81,8 +82,10 @@ fn terrain_style(progress: f32) -> TerrainStyle {
 
 fn is_crowded(course: &Course, x: f32) -> bool {
     course.placements.iter().any(|placement| {
-        !matches!(placement.thing, Thing::FishCake | Thing::Hungry(_))
-            && (placement.at.x - x).abs() < DECOR_CLEARANCE
+        !matches!(
+            placement.thing,
+            Thing::FishCake | Thing::Hungry(_) | Thing::Chat(..)
+        ) && (placement.at.x - x).abs() < DECOR_CLEARANCE
     })
 }
 
@@ -134,16 +137,16 @@ fn spawn_terrain(
     ));
 }
 
-fn spawn_mochi(commands: &mut Commands, gallery: &Gallery) {
+fn spawn_hero(commands: &mut Commands, gallery: &Gallery) {
     commands
         .spawn((
-            Mochi::default(),
-            Mochi::body(),
+            Hero::default(),
+            Hero::body(),
             Transform::from_translation(START.extend(10.0)),
             Visibility::default(),
             DespawnOnExit(Screen::Playing),
         ))
-        .with_children(|parent| mochi_rig::spawn_rig(parent, gallery));
+        .with_children(|parent| hero_rig::spawn_rig(parent, gallery));
 }
 
 fn spawn_thing(commands: &mut Commands, gallery: &Gallery, Placement { thing, at }: Placement) {
@@ -247,6 +250,14 @@ fn spawn_thing(commands: &mut Commands, gallery: &Gallery, Placement { thing, at
                 .entity(entity)
                 .with_child(label(words, 23.0, vec3(0.0, 36.0, 0.1)));
         }
+        Thing::Chat(speaker, words) => {
+            commands.spawn((
+                Chat { speaker, words },
+                Transform::from_translation(at.extend(0.0)),
+                DespawnOnExit(Screen::Playing),
+            ));
+        }
+        Thing::Suzu(words) => chat::spawn_cameo(commands, gallery, at, words),
         Thing::Finish => {
             let entity = place(&items.gate, 129.0, -1.0);
             commands.entity(entity).insert(Finish);
@@ -264,16 +275,16 @@ fn spawn_rope(commands: &mut Commands, knot: Vec2) {
 }
 
 fn tumble_into_pit(
-    player: Single<(&mut Mochi, &mut Body, &mut Transform)>,
+    player: Single<(&mut Hero, &mut Body, &mut Transform)>,
     journey: Res<Journey>,
     mut rewinds: MessageWriter<Rewind>,
 ) {
-    let (mut mochi, mut body, mut transform) = player.into_inner();
-    if transform.translation.y > PIT_DEPTH || mochi.is_fainted() {
+    let (mut hero, mut body, mut transform) = player.into_inner();
+    if transform.translation.y > PIT_DEPTH || hero.is_fainted() {
         return;
     }
-    mochi.take_hit();
-    if !mochi.is_fainted() {
+    hero.take_hit();
+    if !hero.is_fainted() {
         rewinds.write(Rewind);
         body.velocity = Vec2::ZERO;
         transform.translation = journey.checkpoint.extend(transform.translation.z);
@@ -281,13 +292,13 @@ fn tumble_into_pit(
 }
 
 fn wake_at_checkpoint(
-    player: Single<(&mut Mochi, &mut Body, &mut Transform)>,
+    player: Single<(&mut Hero, &mut Body, &mut Transform)>,
     mut journey: ResMut<Journey>,
     mut rewinds: MessageWriter<Rewind>,
     mut bursts: MessageWriter<Burst>,
 ) {
-    let (mut mochi, mut body, mut transform) = player.into_inner();
-    let Action::Fainted { elapsed } = mochi.action else {
+    let (mut hero, mut body, mut transform) = player.into_inner();
+    let Action::Fainted { elapsed } = hero.action else {
         return;
     };
     if elapsed < FAINT_SECONDS {
@@ -295,9 +306,9 @@ fn wake_at_checkpoint(
     }
     journey.faints += 1;
     rewinds.write(Rewind);
-    mochi.action = Action::Free;
-    mochi.onigiri = MAX_ONIGIRI;
-    mochi.facing = 1.0;
+    hero.action = Action::Free;
+    hero.onigiri = MAX_ONIGIRI;
+    hero.facing = 1.0;
     body.velocity = Vec2::ZERO;
     transform.translation = journey.checkpoint.extend(transform.translation.z);
     bursts.write(Burst::Steam(journey.checkpoint + Vec2::Y * 40.0));

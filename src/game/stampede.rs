@@ -4,8 +4,8 @@ use super::body::{Body, SolidKind, Solids};
 use super::combat::Bump;
 use super::effects::{Burst, Shake};
 use super::gallery::Gallery;
+use super::hero::Hero;
 use super::hungry::{self, Hungry, Mood};
-use super::mochi::Mochi;
 use super::sound::{Sound, Tune};
 use super::stage::Rewind;
 use super::{Screen, Step};
@@ -58,10 +58,10 @@ impl Stampede {
         }
     }
 
-    fn advance(&mut self, mochi_x: f32, seconds: f32) {
+    fn advance(&mut self, hero_x: f32, seconds: f32) {
         let finish = self.start + LENGTH;
         self.phase = match self.phase {
-            Phase::Lurking if mochi_x > self.start => Phase::Running,
+            Phase::Lurking if hero_x > self.start => Phase::Running,
             Phase::Running if self.front >= finish => Phase::Sniffing {
                 left: PAUSE_SECONDS,
             },
@@ -77,15 +77,15 @@ impl Stampede {
             },
             phase => phase,
         };
-        self.front += self.speed(mochi_x) * seconds;
+        self.front += self.speed(hero_x) * seconds;
         if self.phase == Phase::Running {
             self.front = self.front.min(finish);
         }
     }
 
-    fn speed(&self, mochi_x: f32) -> f32 {
+    fn speed(&self, hero_x: f32) -> f32 {
         match self.phase {
-            Phase::Running if mochi_x - self.front > CATCH_UP_GAP => CATCH_UP_SPEED,
+            Phase::Running if hero_x - self.front > CATCH_UP_GAP => CATCH_UP_SPEED,
             Phase::Running => RUN_SPEED,
             Phase::Retreating { .. } => -RETREAT_SPEED,
             Phase::Lurking | Phase::Sniffing { .. } | Phase::Gone => 0.0,
@@ -127,7 +127,7 @@ pub fn spawn(commands: &mut Commands, gallery: &Gallery, at: Vec2) {
 
 fn charge(
     time: Res<Time>,
-    mochi: Single<&Transform, With<Mochi>>,
+    hero: Single<&Transform, With<Hero>>,
     mut stampede: Single<&mut Stampede>,
     mut shake: ResMut<Shake>,
     mut bursts: MessageWriter<Burst>,
@@ -135,7 +135,7 @@ fn charge(
     mut tunes: MessageWriter<Tune>,
 ) {
     let before = stampede.phase;
-    stampede.advance(mochi.translation.x, time.delta_secs());
+    stampede.advance(hero.translation.x, time.delta_secs());
     match (before, stampede.phase) {
         (Phase::Lurking, Phase::Running) => {
             sounds.write(Sound::Alert);
@@ -155,7 +155,7 @@ fn charge(
         shake.jolt(0.22);
         bursts.write(Burst::Dust(vec2(
             stampede.front - 40.0,
-            mochi.translation.y.min(80.0),
+            hero.translation.y.min(80.0),
         )));
     }
 }
@@ -215,13 +215,13 @@ fn floor_under(x: f32, solids: &Solids) -> Option<f32> {
 }
 
 fn trample(
-    mochi: Single<(&Mochi, &Transform)>,
+    hero: Single<(&Hero, &Transform)>,
     mut stampede: Single<&mut Stampede>,
     mut bumps: MessageWriter<Bump>,
 ) {
-    let (mochi, transform) = *mochi;
+    let (hero, transform) = *hero;
     let is_caught = transform.translation.x < stampede.front + REACH;
-    if stampede.phase == Phase::Running && is_caught && mochi.is_vulnerable() {
+    if stampede.phase == Phase::Running && is_caught && hero.is_vulnerable() {
         bumps.write(Bump {
             from: vec2(transform.translation.x - 1.0, transform.translation.y),
         });
@@ -248,7 +248,7 @@ mod tests {
     const FRAME: f32 = 1.0 / 60.0;
 
     #[test]
-    fn stampede_waits_for_mochi() {
+    fn stampede_waits_for_hero() {
         let mut stampede = Stampede::at(1000.0);
         stampede.advance(900.0, FRAME);
         assert_eq!(stampede.phase, Phase::Lurking);

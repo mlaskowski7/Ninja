@@ -1,3 +1,4 @@
+use super::cast::Speaker::Hero;
 use super::course::{Course, Thing};
 use crate::art::Villager::{Grandpa, Granny, Kid};
 
@@ -16,6 +17,13 @@ fn stroll_out_of_the_village(course: Course) -> Course {
         .ground(1500.0)
         .with(Thing::NoodleStand, 170.0)
         .with(Thing::Sign("Arrows or A D to run\nSpace to jump"), 440.0)
+        .with(
+            Thing::Chat(
+                Hero,
+                "Drops of soup on the road. Still warm.\nThe thief is not far ahead.",
+            ),
+            260.0,
+        )
         .fish_cake_row(560.0, 40.0, 5)
         .with(Thing::Sawhorse, 900.0)
         .fish_cake_arc(810.0, 110.0, 5)
@@ -28,6 +36,13 @@ fn first_leaps(course: Course) -> Course {
         .gap(150.0)
         .ground(620.0)
         .with(Thing::Hungry(Granny), 420.0)
+        .with(
+            Thing::Chat(
+                Hero,
+                "They only want dinner. One good dumpling\nto the face and they go back to bed.",
+            ),
+            40.0,
+        )
         .with(Thing::Drum, 110.0)
         .with(Thing::Sign("Boing!"), 250.0)
         .fish_cake_arc(70.0, 290.0, 5)
@@ -54,6 +69,13 @@ fn chopstick_grove(course: Course) -> Course {
         .ground(1700.0)
         .with(Thing::NoodleStand, 200.0)
         .with(Thing::ChopstickBundle, 480.0)
+        .with(
+            Thing::Chat(
+                Hero,
+                "Shoe prints. Very shiny ones.\nPlease let me be wrong about this.",
+            ),
+            260.0,
+        )
         .with(Thing::Sign("K or C to throw\nchopsticks"), 640.0)
         .with(Thing::Hungry(Grandpa), 860.0)
         .with(Thing::Hungry(Granny), 960.0)
@@ -75,6 +97,10 @@ fn high_ledges(course: Course) -> Course {
         .with(Thing::Drum, 130.0)
         .fish_cake_row(90.0, 300.0, 4)
         .with(Thing::StickyBush, 290.0)
+        .with(
+            Thing::Suzu("Turn around, {hero}. Please.\nYou never could catch me anyway."),
+            520.0,
+        )
         .with(Thing::Hungry(Granny), 400.0)
         .with(Thing::Sawhorse, 600.0)
         .with(Thing::Hungry(Grandpa), 780.0)
@@ -87,6 +113,13 @@ fn crowded_road(course: Course) -> Course {
         .climb(70.0)
         .ground(1650.0)
         .with(Thing::NoodleStand, 160.0)
+        .with(
+            Thing::Chat(
+                Hero,
+                "It really is her. And she looked scared.\nSuzu is never scared.",
+            ),
+            200.0,
+        )
         .with(Thing::Hungry(Kid), 520.0)
         .with(Thing::Hungry(Kid), 620.0)
         .with(Thing::SwingingLog, 800.0)
@@ -128,6 +161,10 @@ fn head_of_the_queue(course: Course) -> Course {
         .ground(1900.0)
         .with(Thing::NoodleStand, 160.0)
         .with(Thing::Sign("Please queue here"), 380.0)
+        .with(
+            Thing::Chat(Hero, "That is not thunder.\nThat is somebody snoring."),
+            210.0,
+        )
         .with(Thing::BigGramps, 1250.0)
         .with(Thing::Finish, 1720.0)
 }
@@ -136,7 +173,7 @@ fn head_of_the_queue(course: Course) -> Course {
 mod tests {
     use super::*;
     use crate::game::body::SolidKind;
-    use crate::game::mochi::{DOUBLE_JUMP_HEIGHT, DOUBLE_JUMP_REACH};
+    use crate::game::hero::{DOUBLE_JUMP_HEIGHT, DOUBLE_JUMP_REACH};
 
     #[test]
     fn every_solid_can_be_reached_from_an_earlier_one() {

@@ -3,7 +3,7 @@ use bevy::prelude::*;
 
 use super::course::Course;
 use super::effects::Shake;
-use super::mochi::Mochi;
+use super::hero::Hero;
 use super::{Screen, Step};
 
 pub const VIEW_HEIGHT: f32 = 720.0;
@@ -21,7 +21,7 @@ pub fn plugin(app: &mut App) {
         .add_systems(OnEnter(Screen::Title), rest_gaze)
         .add_systems(
             Update,
-            (follow_mochi.run_if(in_state(Screen::Playing)), aim_camera)
+            (follow_hero.run_if(in_state(Screen::Playing)), aim_camera)
                 .chain()
                 .in_set(Step::Show),
         );
@@ -50,16 +50,16 @@ pub fn half_view(projection: &Projection) -> Vec2 {
     }
 }
 
-fn follow_mochi(
+fn follow_hero(
     time: Res<Time>,
     course: Res<Course>,
-    mochi: Single<(&Transform, &Mochi)>,
+    hero: Single<(&Transform, &Hero)>,
     projection: Single<&Projection>,
     mut gaze: ResMut<Gaze>,
 ) {
-    let (transform, mochi) = *mochi;
+    let (transform, hero) = *hero;
     let half_width = half_view(&projection).x;
-    let ahead = transform.translation.x + mochi.facing * LOOK_AHEAD;
+    let ahead = transform.translation.x + hero.facing * LOOK_AHEAD;
     let target = vec2(
         ahead.clamp(half_width, (course.length() - half_width).max(half_width)),
         RESTING_HEIGHT + (transform.translation.y - 40.0).max(0.0) * 0.6,

@@ -50,7 +50,7 @@ pub enum Action {
 }
 
 #[derive(Component, Debug)]
-pub struct Mochi {
+pub struct Hero {
     pub facing: f32,
     pub action: Action,
     pub onigiri: u8,
@@ -65,7 +65,7 @@ pub struct Mochi {
     next_swing: u8,
 }
 
-impl Default for Mochi {
+impl Default for Hero {
     fn default() -> Self {
         Self {
             facing: 1.0,
@@ -96,7 +96,7 @@ enum Leap {
     Air,
 }
 
-impl Mochi {
+impl Hero {
     pub fn body() -> Body {
         Body::new(WIDTH, STANDING_HEIGHT)
     }
@@ -220,27 +220,27 @@ fn choose_action(
     time: Res<Time>,
     controls: Res<Controls>,
     solids: Res<Solids>,
-    player: Single<(&mut Mochi, &mut Body, &Transform)>,
+    player: Single<(&mut Hero, &mut Body, &Transform)>,
     mut throws: MessageWriter<ThrowChopsticks>,
     mut sounds: MessageWriter<Sound>,
 ) {
-    let (mut mochi, mut body, transform) = player.into_inner();
+    let (mut hero, mut body, transform) = player.into_inner();
     let feet = transform.translation.truncate();
-    let was_sliding = matches!(mochi.action, Action::Sliding { .. });
-    mochi.tick(time.delta_secs(), body.is_grounded);
+    let was_sliding = matches!(hero.action, Action::Sliding { .. });
+    hero.tick(time.delta_secs(), body.is_grounded);
 
-    let is_sliding = matches!(mochi.action, Action::Sliding { .. });
+    let is_sliding = matches!(hero.action, Action::Sliding { .. });
     if was_sliding && !is_sliding && !has_headroom(feet, &solids) {
-        mochi.action = Action::Sliding {
+        hero.action = Action::Sliding {
             elapsed: SLIDE_SECONDS * 0.6,
         };
     }
-    if mochi.is_in_control() {
+    if hero.is_in_control() {
         if controls.direction != 0.0 && !is_sliding {
-            mochi.facing = controls.direction.signum();
+            hero.facing = controls.direction.signum();
         }
         start_requested_action(
-            &mut mochi,
+            &mut hero,
             &controls,
             body.is_grounded,
             feet,
@@ -248,14 +248,14 @@ fn choose_action(
             &mut sounds,
         );
     }
-    body.size.y = match mochi.action {
+    body.size.y = match hero.action {
         Action::Sliding { .. } => SLIDING_HEIGHT,
         _ => STANDING_HEIGHT,
     };
 }
 
 fn start_requested_action(
-    mochi: &mut Mochi,
+    hero: &mut Hero,
     controls: &Controls,
     is_grounded: bool,
     feet: Vec2,
@@ -263,25 +263,25 @@ fn start_requested_action(
     sounds: &mut MessageWriter<Sound>,
 ) {
     let is_swinging =
-        matches!(mochi.action, Action::Slashing { elapsed, .. } if elapsed < SLASH_SECONDS * 0.7);
+        matches!(hero.action, Action::Slashing { elapsed, .. } if elapsed < SLASH_SECONDS * 0.7);
     if controls.slash && !is_swinging {
-        mochi.start_slash();
+        hero.start_slash();
         sounds.write(Sound::Slash);
-    } else if controls.slide && is_grounded && !matches!(mochi.action, Action::Sliding { .. }) {
-        mochi.action = Action::Sliding { elapsed: 0.0 };
+    } else if controls.slide && is_grounded && !matches!(hero.action, Action::Sliding { .. }) {
+        hero.action = Action::Sliding { elapsed: 0.0 };
         sounds.write(Sound::Slide);
-    } else if controls.throw && mochi.has_chopsticks && mochi.action == Action::Free {
-        mochi.action = Action::Throwing { elapsed: 0.0 };
+    } else if controls.throw && hero.has_chopsticks && hero.action == Action::Free {
+        hero.action = Action::Throwing { elapsed: 0.0 };
         throws.write(ThrowChopsticks {
-            from: feet + vec2(mochi.facing * 26.0, 38.0),
-            facing: mochi.facing,
+            from: feet + vec2(hero.facing * 26.0, 38.0),
+            facing: hero.facing,
         });
         sounds.write(Sound::Throw);
     }
 }
 
 fn has_headroom(feet: Vec2, solids: &Solids) -> bool {
-    let standing = Mochi::body().area(feet + Vec2::Y);
+    let standing = Hero::body().area(feet + Vec2::Y);
     solids
         .0
         .iter()
@@ -290,27 +290,27 @@ fn has_headroom(feet: Vec2, solids: &Solids) -> bool {
 
 fn leap(
     controls: Res<Controls>,
-    player: Single<(&mut Mochi, &mut Body, &Transform)>,
-    mut rig: Single<&mut Rig, With<super::mochi_rig::MochiRig>>,
+    player: Single<(&mut Hero, &mut Body, &Transform)>,
+    mut rig: Single<&mut Rig, With<super::hero_rig::HeroRig>>,
     mut bursts: MessageWriter<Burst>,
     mut sounds: MessageWriter<Sound>,
 ) {
-    let (mut mochi, mut body, transform) = player.into_inner();
+    let (mut hero, mut body, transform) = player.into_inner();
     if controls.jump {
-        mochi.jump_buffer = JUMP_BUFFER_SECONDS;
+        hero.jump_buffer = JUMP_BUFFER_SECONDS;
     }
-    if !mochi.is_in_control() {
+    if !hero.is_in_control() {
         return;
     }
-    let Some(leap) = mochi.take_leap() else {
+    let Some(leap) = hero.take_leap() else {
         return;
     };
     body.velocity.y = match leap {
         Leap::Ground => JUMP_SPEED,
         Leap::Air => AIR_JUMP_SPEED,
     };
-    if matches!(mochi.action, Action::Sliding { .. }) {
-        mochi.action = Action::Free;
+    if matches!(hero.action, Action::Sliding { .. }) {
+        hero.action = Action::Free;
     }
     rig.squash = vec2(0.72, 1.32);
     bursts.write(Burst::Dust(transform.translation.truncate()));
@@ -321,25 +321,25 @@ fn travel(
     time: Res<Time>,
     controls: Res<Controls>,
     solids: Res<Solids>,
-    player: Single<(&Mochi, &mut Body, &mut Transform)>,
-    mut rig: Single<&mut Rig, With<super::mochi_rig::MochiRig>>,
+    player: Single<(&Hero, &mut Body, &mut Transform)>,
+    mut rig: Single<&mut Rig, With<super::hero_rig::HeroRig>>,
     mut bursts: MessageWriter<Burst>,
     mut sounds: MessageWriter<Sound>,
 ) {
-    let (mochi, mut body, mut transform) = player.into_inner();
+    let (hero, mut body, mut transform) = player.into_inner();
     let seconds = time.delta_secs().min(1.0 / 30.0);
-    if mochi.is_in_control() {
+    if hero.is_in_control() {
         let grip = if body.is_grounded {
             GROUND_GRIP
         } else {
             AIR_GRIP
         };
-        let target = mochi.target_speed(controls.direction);
+        let target = hero.target_speed(controls.direction);
         body.velocity.x.smooth_nudge(&target, grip, seconds);
     } else if body.is_grounded {
         body.velocity.x.smooth_nudge(&0.0, AIR_GRIP, seconds);
     }
-    let gravity = gravity_for(body.velocity.y, controls.is_jump_held || mochi.is_bouncing);
+    let gravity = gravity_for(body.velocity.y, controls.is_jump_held || hero.is_bouncing);
     body.velocity.y = (body.velocity.y - gravity * seconds).max(-TERMINAL_SPEED);
 
     let was_grounded = body.is_grounded;
@@ -367,10 +367,10 @@ fn gravity_for(vertical_speed: f32, is_jump_held: bool) -> f32 {
 mod tests {
     use super::*;
 
-    fn airborne_mochi() -> Mochi {
-        Mochi {
+    fn airborne_hero() -> Hero {
+        Hero {
             jump_buffer: JUMP_BUFFER_SECONDS,
-            ..Mochi::default()
+            ..Hero::default()
         }
     }
 
@@ -382,40 +382,40 @@ mod tests {
 
     #[test]
     fn only_one_air_jump_is_allowed_before_landing() {
-        let mut mochi = airborne_mochi();
-        assert_eq!(mochi.take_leap(), Some(Leap::Air));
-        mochi.jump_buffer = JUMP_BUFFER_SECONDS;
-        assert_eq!(mochi.take_leap(), None);
+        let mut hero = airborne_hero();
+        assert_eq!(hero.take_leap(), Some(Leap::Air));
+        hero.jump_buffer = JUMP_BUFFER_SECONDS;
+        assert_eq!(hero.take_leap(), None);
     }
 
     #[test]
     fn jump_just_after_leaving_an_edge_counts_as_a_ground_jump() {
-        let mut mochi = airborne_mochi();
-        mochi.tick(0.01, true);
-        mochi.tick(COYOTE_SECONDS * 0.5, false);
-        mochi.jump_buffer = JUMP_BUFFER_SECONDS;
-        assert_eq!(mochi.take_leap(), Some(Leap::Ground));
+        let mut hero = airborne_hero();
+        hero.tick(0.01, true);
+        hero.tick(COYOTE_SECONDS * 0.5, false);
+        hero.jump_buffer = JUMP_BUFFER_SECONDS;
+        assert_eq!(hero.take_leap(), Some(Leap::Ground));
     }
 
     #[test]
     fn combo_cycles_and_resets_after_a_pause() {
-        let mut mochi = Mochi::default();
+        let mut hero = Hero::default();
         for expected in [0, 1, 2, 0] {
-            mochi.start_slash();
-            assert!(matches!(mochi.action, Action::Slashing { swing, .. } if swing == expected));
+            hero.start_slash();
+            assert!(matches!(hero.action, Action::Slashing { swing, .. } if swing == expected));
         }
-        mochi.tick(COMBO_WINDOW + 0.1, true);
-        assert_eq!(mochi.next_swing, 0);
+        hero.tick(COMBO_WINDOW + 0.1, true);
+        assert_eq!(hero.next_swing, 0);
     }
 
     #[test]
-    fn last_onigiri_lost_makes_mochi_faint() {
-        let mut mochi = Mochi {
+    fn last_onigiri_lost_makes_hero_faint() {
+        let mut hero = Hero {
             onigiri: 1,
-            ..Mochi::default()
+            ..Hero::default()
         };
-        mochi.take_hit();
-        assert!(mochi.is_fainted());
-        assert!(!mochi.is_vulnerable());
+        hero.take_hit();
+        assert!(hero.is_fainted());
+        assert!(!hero.is_vulnerable());
     }
 }

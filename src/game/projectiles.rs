@@ -4,8 +4,8 @@ use super::body::{Body, SolidKind, Solids};
 use super::combat::Serve;
 use super::effects::Burst;
 use super::gallery::Gallery;
+use super::hero::ThrowChopsticks;
 use super::hungry::Hungry;
-use super::mochi::ThrowChopsticks;
 use super::sound::Sound;
 use super::{Screen, Step};
 

@@ -1,8 +1,12 @@
 use bevy::prelude::*;
 
 use super::camera::Gaze;
+use super::cast::{
+    Speaker, script, spawn_fed_villager, spawn_ninja_figure, spawn_ninja_shadow, spawn_portrait,
+};
 use super::controls::Controls;
 use super::gallery::Gallery;
+use super::script::{Actor, EPILOGUE, Light, Line, PROLOGUE, Prop, Scene};
 use super::sound::Sound;
 use super::text::{handwriting, label};
 use super::{Screen, Step};
@@ -10,73 +14,10 @@ use crate::art::Villager;
 
 const PANEL_DROP: f32 = -235.0;
 const PANEL_DEPTH: f32 = 85.0;
+const STAGE_DEPTH: f32 = 40.0;
+const STAGE_FLOOR: f32 = -112.0;
+const NIGHT_SHADE: Color = Color::srgba(0.1, 0.07, 0.28, 0.72);
 const LETTERS_PER_SECOND: f32 = 48.0;
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Speaker {
-    Narrator,
-    Mochi,
-    Auntie,
-    BigGramps,
-}
-
-impl Speaker {
-    fn name(self) -> &'static str {
-        match self {
-            Self::Narrator => "",
-            Self::Mochi => "Mochi",
-            Self::Auntie => "Auntie Miso",
-            Self::BigGramps => "Big Gramps",
-        }
-    }
-}
-
-type Line = (Speaker, &'static str);
-
-const PROLOGUE: &[Line] = &[
-    (
-        Speaker::Narrator,
-        "For 400 years the village of Nabe has kept one pot of soup\nsimmering: the Eternal Broth.",
-    ),
-    (
-        Speaker::Narrator,
-        "It is so good that even the dead get up once a year for a bowl.\nThen they go politely back to bed.",
-    ),
-    (
-        Speaker::Auntie,
-        "MOCHI! Somebody stole the pot! The dead are up,\nthe soup is gone, and there is a QUEUE!",
-    ),
-    (Speaker::Mochi, "Could we offer them a salad?"),
-    (
-        Speaker::Auntie,
-        "They tried the salad. They are angrier now.",
-    ),
-    (
-        Speaker::Auntie,
-        "You are the only ninja I have left. Follow the drips,\nbring back my soup, and for once in your life be on time!",
-    ),
-    (
-        Speaker::Mochi,
-        "I will be there in five minutes.\n(It is never five minutes.)",
-    ),
-];
-
-const EPILOGUE: &[Line] = &[
-    (
-        Speaker::BigGramps,
-        "Ahh. First in the queue since 1626, and finally a snack.",
-    ),
-    (Speaker::Mochi, "Did you see who took the soup?"),
-    (
-        Speaker::BigGramps,
-        "A courier. Very quick, very shiny shoes. Shouted \"Express\ndelivery!\" and ran off towards the lanterns.",
-    ),
-    (
-        Speaker::Mochi,
-        "Express delivery? Oh no. That is my sister.",
-    ),
-    (Speaker::Narrator, "To be continued in Lantern Night..."),
-];
 
 #[derive(Resource, Debug)]
 pub struct Tale {
@@ -110,8 +51,12 @@ impl Tale {
         self.lines[self.page.min(self.lines.len() - 1)]
     }
 
+    fn words(&self) -> String {
+        script(self.line().words)
+    }
+
     fn is_written_out(&self) -> bool {
-        self.letters as usize >= self.line().1.chars().count()
+        self.letters as usize >= self.words().chars().count()
     }
 
     fn turn_page(&mut self) -> Page {
@@ -142,13 +87,19 @@ struct Card;
 #[derive(Component, Debug)]
 struct Words;
 
+#[derive(Component, Debug)]
+struct Swaying {
+    rest: f32,
+    phase: f32,
+}
+
 pub fn plugin(app: &mut App) {
     app.init_resource::<Tale>()
         .add_systems(OnEnter(Screen::Title), open_prologue)
         .add_systems(OnEnter(Screen::Story), show_card)
         .add_systems(
             Update,
-            (leaf_through, write_letters)
+            (leaf_through, write_letters, sway)
                 .chain()
                 .in_set(Step::Show)
                 .run_if(in_state(Screen::Story)),
@@ -160,7 +111,8 @@ fn open_prologue(mut tale: ResMut<Tale>) {
 }
 
 fn show_card(mut commands: Commands, gallery: Res<Gallery>, gaze: Res<Gaze>, tale: Res<Tale>) {
-    let (speaker, _) = tale.line();
+    let Line { speaker, scene, .. } = tale.line();
+    set_stage(&mut commands, &gallery, gaze.0, scene);
     let is_narrated = speaker == Speaker::Narrator;
     let text_left = if is_narrated { -460.0 } else { -300.0 };
     let text_top = if is_narrated { 45.0 } else { 22.0 };
@@ -180,31 +132,65 @@ fn show_card(mut commands: Commands, gallery: Res<Gallery>, gaze: Res<Gaze>, tal
                     30.0,
                     vec3(text_left, 74.0, 1.0),
                 ));
-                spawn_portrait(card, &gallery, speaker);
+                let place = Transform::from_xyz(-405.0, 8.0, 1.0).with_scale(Vec3::splat(1.75));
+                spawn_portrait(card, &gallery, speaker, place);
             }
         });
 }
 
-fn spawn_portrait(card: &mut ChildSpawnerCommands, gallery: &Gallery, speaker: Speaker) {
-    let gramps = Villager::BigGramps;
-    let face = match speaker {
-        Speaker::Narrator => return,
-        Speaker::Mochi => gallery.mochi.head.sprite(),
-        Speaker::Auntie => gallery.items.auntie.sprite(),
-        Speaker::BigGramps => gallery
-            .hungry(gramps)
-            .fed_head
-            .sprite_shrunk(gramps.magnification()),
-    };
-    let mut portrait = card.spawn((
-        face,
-        Transform::from_xyz(-405.0, 8.0, 1.0).with_scale(Vec3::splat(1.75)),
-    ));
-    if speaker == Speaker::Mochi {
-        portrait.with_child((
-            gallery.mochi.eyes_open.sprite(),
-            Transform::from_xyz(16.0, -2.0, 0.1),
+fn set_stage(commands: &mut Commands, gallery: &Gallery, center: Vec2, scene: Scene) {
+    if scene.light == Light::Night {
+        commands.spawn((
+            Card,
+            Sprite::from_color(NIGHT_SHADE, vec2(4000.0, 1600.0)),
+            Transform::from_translation(center.extend(STAGE_DEPTH - 1.0)),
+            DespawnOnExit(Screen::Story),
         ));
+    }
+    for prop in scene.props {
+        let at = center + vec2(prop.x, STAGE_FLOOR);
+        spawn_actor(commands, gallery, *prop, at);
+    }
+}
+
+fn spawn_actor(commands: &mut Commands, gallery: &Gallery, prop: Prop, at: Vec2) {
+    let scenic = &gallery.scenic;
+    let scale = vec3(prop.size, prop.size.abs(), 1.0);
+    commands
+        .spawn((
+            Card,
+            Swaying {
+                rest: at.y,
+                phase: prop.x,
+            },
+            Transform::from_translation(at.extend(STAGE_DEPTH)).with_scale(scale),
+            Visibility::default(),
+            DespawnOnExit(Screen::Story),
+        ))
+        .with_children(|figure| match prop.actor {
+            Actor::Pot => {
+                figure.spawn((scenic.pot.sprite(), Transform::from_xyz(0.0, 70.0, 0.0)));
+            }
+            Actor::Stand => {
+                let stand = gallery.items.noodle_stand.sprite();
+                figure.spawn((stand, Transform::from_xyz(0.0, 82.0, 0.0)));
+            }
+            Actor::Auntie => {
+                figure.spawn((scenic.auntie.sprite(), Transform::from_xyz(0.0, 62.0, 0.0)));
+            }
+            Actor::Hero => spawn_ninja_figure(figure, &gallery.hero),
+            Actor::Suzu => spawn_ninja_figure(figure, &gallery.suzu),
+            Actor::Thief => spawn_ninja_shadow(figure, &gallery.suzu),
+            Actor::Fed(villager) => spawn_fed_villager(figure, gallery, villager),
+            Actor::BigGramps => spawn_fed_villager(figure, gallery, Villager::BigGramps),
+        });
+}
+
+fn sway(time: Res<Time>, mut actors: Query<(&Swaying, &mut Transform)>) {
+    for (swaying, mut transform) in &mut actors {
+        let beat = (time.elapsed_secs() * 3.0 + swaying.phase).sin();
+        transform.translation.y = swaying.rest + beat.abs() * 5.0;
+        transform.rotation = Quat::from_rotation_z(beat * 0.03);
     }
 }
 
@@ -214,7 +200,7 @@ fn leaf_through(
     gallery: Res<Gallery>,
     gaze: Res<Gaze>,
     mut tale: ResMut<Tale>,
-    card: Single<Entity, With<Card>>,
+    cards: Query<Entity, With<Card>>,
     mut screen: ResMut<NextState<Screen>>,
     mut sounds: MessageWriter<Sound>,
 ) {
@@ -225,7 +211,9 @@ fn leaf_through(
         Page::Same => {}
         Page::Next => {
             sounds.write(Sound::Confirm);
-            commands.entity(*card).despawn();
+            for entity in &cards {
+                commands.entity(entity).despawn();
+            }
             show_card(commands, gallery, gaze, tale.into());
         }
         Page::Closed => screen.set(tale.next),
@@ -238,7 +226,7 @@ fn write_letters(
     mut words: Query<&mut Text2d, With<Words>>,
 ) {
     tale.letters += LETTERS_PER_SECOND * time.delta_secs();
-    let written: String = tale.line().1.chars().take(tale.letters as usize).collect();
+    let written: String = tale.words().chars().take(tale.letters as usize).collect();
     for mut text in &mut words {
         if text.0 != written {
             text.0.clone_from(&written);

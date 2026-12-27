@@ -1,3 +1,4 @@
+use super::auntie::auntie;
 use super::canvas::{Canvas, Shape};
 use super::palette::{GOLD, HOOD_DARK, INK, SCARF, STEEL, WHITE, mix, rgb, rgba};
 
@@ -16,6 +17,9 @@ pub struct ScenicArt {
     pub teacup: Canvas,
     pub small_key: Canvas,
     pub wide_key: Canvas,
+    pub pot: Canvas,
+    pub chat_panel: Canvas,
+    pub auntie: Canvas,
 }
 
 impl ScenicArt {
@@ -30,6 +34,9 @@ impl ScenicArt {
             teacup: teacup(),
             small_key: key_cap(50.0),
             wide_key: key_cap(124.0),
+            pot: pot(),
+            chat_panel: chat_panel(),
+            auntie: auntie(),
         }
     }
 }
@@ -182,5 +189,43 @@ fn key_cap(width: f32) -> Canvas {
     canvas.toon(&base, mix(STONE, INK, 0.25));
     let top = Shape::rounded_rect((0.0, -3.0), (width - 8.0, 36.0), 9.0);
     canvas.toon(&top, 0xfffaf0);
+    canvas
+}
+
+fn pot() -> Canvas {
+    let mut canvas = Canvas::centered(190.0, 150.0);
+    for x in [-48.0, 48.0] {
+        canvas.toon(&Shape::rounded_rect((x, 56.0), (16.0, 26.0), 5.0), 0x4d4a63);
+    }
+    let belly = Shape::blob(&[
+        (-70.0, -34.0),
+        (0.0, -28.0),
+        (70.0, -34.0),
+        (82.0, 6.0),
+        (58.0, 48.0),
+        (0.0, 58.0),
+        (-58.0, 48.0),
+        (-82.0, 6.0),
+    ]);
+    canvas.toon_with(&belly, 0x5b5876, |clip| {
+        clip.shine((-44.0, -4.0), (12.0, 22.0));
+        let band = Shape::curve(&[(-90.0, 14.0), (0.0, 26.0), (90.0, 14.0)]);
+        clip.stroke(&band, rgb(GOLD), 9.0);
+    });
+    canvas.toon(&Shape::ellipse((0.0, -36.0), (76.0, 18.0)), 0x4d4a63);
+    canvas.toon(&Shape::ellipse((0.0, -37.0), (63.0, 12.0)), 0xffc766);
+    for (x, y) in [(-26.0, -38.0), (8.0, -34.0), (34.0, -39.0)] {
+        canvas.fill(&Shape::ellipse((x, y), (9.0, 4.5)), rgb(0xfff4e0));
+        canvas.fill(&Shape::ellipse((x, y), (4.0, 2.0)), rgb(0xff8fb0));
+    }
+    canvas
+}
+
+fn chat_panel() -> Canvas {
+    let mut canvas = Canvas::centered(660.0, 112.0);
+    canvas.toon(
+        &Shape::rounded_rect((0.0, 0.0), (644.0, 96.0), 24.0),
+        0xfffaf0,
+    );
     canvas
 }

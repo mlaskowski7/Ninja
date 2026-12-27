@@ -1,7 +1,7 @@
 # Ninja
 
 A cartoon ninja platformer for macOS, written entirely in Rust with
-[Bevy](https://bevy.org). Mochi, the noodle shop's worst delivery ninja, has to
+[Bevy](https://bevy.org). Kage, the noodle shop's last delivery ninja, has to
 get the village's stolen soup back before the hungry dead eat everything else.
 
 ![Bamboo Road, the first level](docs/images/bamboo-road.png)

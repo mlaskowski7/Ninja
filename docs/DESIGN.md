@@ -9,14 +9,24 @@ For four hundred years the village of Nabe has kept one pot of soup simmering:
 the Eternal Broth. It is so good that even the dead come back once a year for a
 bowl, then go politely back to bed.
 
-Last night somebody stole the pot. Now the dead are up, unfed and furious. Only
-one ninja is left to fetch it back: **Mochi**, the noodle shop's worst delivery
-ninja, who has never once arrived on time.
+Last night somebody in very shiny shoes stole the pot. Now the dead are up, unfed
+and nibbling the neighbours. Only one ninja is left to fetch it back: **Kage**,
+who lost one race to their sister Suzu years ago and never ran again.
+
+Suzu left the noodle shop for the Express, and she is the thief. She does not want
+to be: the Shogun has threatened to boil the whole valley if he does not get his
+soup. She turns up along the way, always one leap ahead and visibly scared.
+
+The hero's name lives in one place: `HERO_NAME` in `src/game/cast.rs`. Story lines
+in `src/game/script.rs` use `{hero}`.
+
+Story is told three ways: illustrated scenes between levels, short non-blocking
+chat boxes while running, and Suzu's appearances in the level.
 
 | Chapter | World | Enemies | Boss |
 | --- | --- | --- | --- |
 | 1. The Bamboo Road | Golden morning, bamboo, mist | The Hungry: undead villagers in bibs | Big Gramps, first in the queue since 1626 |
-| 2. Lantern Night | Festival rooftops, giant moon | Express ninjas, a rival delivery firm | Suzu, Mochi's sister and the Express's star courier |
+| 2. Lantern Night | Festival rooftops, giant moon | Express ninjas, a rival delivery firm | Suzu, Kage's sister and the Express's star courier |
 | 3. The Steam Keep | Copper pipes, crimson sky | Kettlebots that spit hot bolts | Shogun Kurogane, a rice cooker the size of a house |
 
 The Shogun cannot taste anything. He stole the soup to find out what everyone
@@ -33,7 +43,7 @@ enormous rice cooker sitting at it.
   This is funnier and lets code animate everything with squash and stretch.
 - Huge expressive eyes. Every character blinks, looks at its target and panics.
 - Backgrounds are light, hazy and low contrast so the characters always pop.
-- Mochi owns purple with a red scarf. Enemy danger is always orange-red.
+- Kage owns purple with a red scarf. Enemy danger is always orange-red.
 - Defeated enemies are fed, not killed: a blissful face, then a puff of steam.
 
 ## Feel

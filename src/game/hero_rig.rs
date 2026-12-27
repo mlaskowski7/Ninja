@@ -3,7 +3,7 @@ use bevy::prelude::*;
 use super::Step;
 use super::body::Body;
 use super::gallery::Gallery;
-use super::mochi::{Action, Mochi, SLASH_SECONDS};
+use super::hero::{Action, Hero, SLASH_SECONDS};
 use super::rig::{Pose, Rig};
 use super::sound::Sound;
 
@@ -12,7 +12,7 @@ const BLINK_EVERY: f32 = 3.1;
 const BLINK_SECONDS: f32 = 0.12;
 
 #[derive(Component, Debug, Default)]
-pub struct MochiRig {
+pub struct HeroRig {
     stride: f32,
 }
 
@@ -36,7 +36,7 @@ pub fn plugin(app: &mut App) {
 }
 
 pub fn spawn_rig(parent: &mut ChildSpawnerCommands, gallery: &Gallery) {
-    let art = &gallery.mochi;
+    let art = &gallery.hero;
     let parts = [
         (Part::BackHand, &art.hand, -0.4),
         (Part::BackFoot, &art.foot, -0.3),
@@ -48,7 +48,7 @@ pub fn spawn_rig(parent: &mut ChildSpawnerCommands, gallery: &Gallery) {
         (Part::FrontHand, &art.hand, 0.5),
     ];
     parent
-        .spawn((MochiRig::default(), Rig::default()))
+        .spawn((HeroRig::default(), Rig::default()))
         .with_children(|rig| {
             for (part, picture, depth) in parts {
                 rig.spawn((
@@ -71,22 +71,22 @@ struct Moment {
 
 fn animate(
     time: Res<Time>,
-    player: Single<(&Mochi, &Body)>,
-    rig: Single<(&mut MochiRig, &mut Rig)>,
+    player: Single<(&Hero, &Body)>,
+    rig: Single<(&mut HeroRig, &mut Rig)>,
     mut parts: Query<(&Part, &mut Transform)>,
     mut sounds: MessageWriter<Sound>,
 ) {
-    let (mochi, body) = *player;
+    let (hero, body) = *player;
     let (mut gait, mut rig) = rig.into_inner();
-    rig.facing = mochi.facing;
+    rig.facing = hero.facing;
     let previous_stride = gait.stride;
     gait.stride += body.velocity.x.abs() * STRIDE_RATE * time.delta_secs();
-    if body.is_grounded && mochi.action == Action::Free && has_stepped(previous_stride, gait.stride)
+    if body.is_grounded && hero.action == Action::Free && has_stepped(previous_stride, gait.stride)
     {
         sounds.write(Sound::Step);
     }
     let moment = Moment {
-        action: mochi.action,
+        action: hero.action,
         stride: gait.stride,
         pace: (body.velocity.x.abs() / 345.0).min(1.0),
         climb: body.velocity.y,
@@ -237,12 +237,12 @@ fn fainted(part: Part) -> Pose {
 fn look_around(
     time: Res<Time>,
     gallery: Res<Gallery>,
-    mochi: Single<&Mochi>,
+    hero: Single<&Hero>,
     mut parts: Query<(&Part, &mut Sprite)>,
 ) {
-    let art = &gallery.mochi;
+    let art = &gallery.hero;
     let is_blinking = time.elapsed_secs() % BLINK_EVERY < BLINK_SECONDS;
-    let eyes = match mochi.action {
+    let eyes = match hero.action {
         Action::Hurt { .. } | Action::Fainted { .. } => &art.eyes_hurt,
         Action::Slashing { .. } | Action::Throwing { .. } | Action::Sliding { .. } => {
             &art.eyes_fierce
@@ -257,9 +257,8 @@ fn look_around(
     }
 }
 
-fn blink_when_hurt(mochi: Single<&Mochi>, mut rig: Single<&mut Visibility, With<MochiRig>>) {
-    let is_flickering =
-        mochi.mercy > 0.0 && !mochi.is_fainted() && (mochi.mercy * 14.0).sin() < -0.2;
+fn blink_when_hurt(hero: Single<&Hero>, mut rig: Single<&mut Visibility, With<HeroRig>>) {
+    let is_flickering = hero.mercy > 0.0 && !hero.is_fainted() && (hero.mercy * 14.0).sin() < -0.2;
     **rig = if is_flickering {
         Visibility::Hidden
     } else {

@@ -2,8 +2,8 @@ use std::{fs, path::Path};
 
 use anyhow::Context;
 use ninja::art::{
-    Canvas, HungryArt, ItemArt, MochiArt, SceneryArt, TERRAIN_MARGIN, TerrainStyle, Villager,
-    paint_terrain,
+    Canvas, HungryArt, ItemArt, NinjaArt, Outfit, SceneryArt, TERRAIN_MARGIN, TerrainStyle,
+    Villager, paint_terrain,
 };
 
 const SHEET_FOLDER: &str = "target/art";
@@ -44,7 +44,7 @@ fn scene() -> Canvas {
     for (x, y) in [(560.0, 310.0), (620.0, 295.0), (680.0, 310.0)] {
         sheet.stamp(&items.fish_cake, (x, y), 0.0);
     }
-    stamp_mochi(&mut sheet, (380.0, 560.0));
+    stamp_hero(&mut sheet, (380.0, 560.0));
     for (index, villager) in Villager::ALL.into_iter().enumerate() {
         stamp_hungry(&mut sheet, villager, (510.0 + index as f32 * 95.0, 560.0));
     }
@@ -62,8 +62,8 @@ fn stamp_ground(sheet: &mut Canvas, (x, y): (f32, f32), size: (f32, f32)) {
     sheet.stamp(&ground, center, 0.0);
 }
 
-fn stamp_mochi(sheet: &mut Canvas, (x, y): (f32, f32)) {
-    let art = MochiArt::paint();
+fn stamp_hero(sheet: &mut Canvas, (x, y): (f32, f32)) {
+    let art = NinjaArt::paint(Outfit::HERO);
     sheet.stamp(&art.sword, (x - 20.0, y - 34.0), 200.0);
     sheet.stamp(&art.hand, (x - 20.0, y - 22.0), 0.0);
     for link in 0..9 {
@@ -101,7 +101,7 @@ fn stamp_hungry(sheet: &mut Canvas, villager: Villager, (x, y): (f32, f32)) {
 
 fn items() -> Canvas {
     let art = ItemArt::paint();
-    let mochi = MochiArt::paint();
+    let hero = NinjaArt::paint(Outfit::HERO);
     let hungry = HungryArt::paint(Villager::Granny);
     let mut sheet = Canvas::top_left(1000.0, 460.0);
     sheet.fill(
@@ -118,15 +118,15 @@ fn items() -> Canvas {
         &art.spark,
         &art.steam,
         &art.leaf,
-        &mochi.sword,
-        &mochi.head,
-        &mochi.eyes_open,
-        &mochi.eyes_blink,
-        &mochi.eyes_fierce,
-        &mochi.eyes_hurt,
-        &mochi.body,
-        &mochi.hand,
-        &mochi.foot,
+        &hero.sword,
+        &hero.head,
+        &hero.eyes_open,
+        &hero.eyes_blink,
+        &hero.eyes_fierce,
+        &hero.eyes_hurt,
+        &hero.body,
+        &hero.hand,
+        &hero.foot,
         &hungry.head,
         &hungry.fed_head,
         &hungry.jaw,
@@ -146,7 +146,7 @@ fn icon() -> Canvas {
     let mut canvas = Canvas::centered(256.0, 256.0);
     let tile = ninja::art::Shape::rounded_rect((0.0, 0.0), (210.0, 210.0), 48.0);
     canvas.toon(&tile, 0x54c5ee);
-    let art = MochiArt::paint();
+    let art = NinjaArt::paint(Outfit::HERO);
     canvas.enlarged(1.75, |canvas| {
         canvas.stamp(&art.head, (4.0, 4.0), 0.0);
         canvas.stamp(&art.eyes_fierce, (20.0, 6.0), 0.0);

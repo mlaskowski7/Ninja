@@ -4,8 +4,8 @@ use super::Step;
 use super::body::Body;
 use super::effects::{Burst, HitStop, Shake};
 use super::gallery::Gallery;
+use super::hero::{Action, Hero, SLASH_SECONDS};
 use super::hungry::Hungry;
-use super::mochi::{Action, Mochi, SLASH_SECONDS};
 use super::pickups::Breakable;
 use super::sound::Sound;
 
@@ -44,7 +44,7 @@ pub fn plugin(app: &mut App) {
         .add_message::<Bump>()
         .add_systems(
             Update,
-            (draw_crescent, slash, bite, serve_villagers, bump_mochi)
+            (draw_crescent, slash, bite, serve_villagers, bump_hero)
                 .chain()
                 .in_set(Step::Fight),
         )
@@ -54,14 +54,14 @@ pub fn plugin(app: &mut App) {
 fn draw_crescent(
     mut commands: Commands,
     gallery: Res<Gallery>,
-    player: Single<(Entity, &Mochi)>,
+    player: Single<(Entity, &Hero)>,
     mut swing: ResMut<Swing>,
 ) {
-    let (entity, mochi) = *player;
+    let (entity, hero) = *player;
     let Action::Slashing {
         elapsed,
         swing: index,
-    } = mochi.action
+    } = hero.action
     else {
         swing.previous_elapsed = f32::MAX;
         return;
@@ -80,14 +80,14 @@ fn draw_crescent(
             left: CRESCENT_SECONDS,
         },
         gallery.items.slash.sprite(),
-        Transform::from_xyz(mochi.facing * 34.0, 40.0, 2.0)
-            .with_rotation(Quat::from_rotation_z(f32::to_radians(tilt * mochi.facing)))
-            .with_scale(vec3(mochi.facing * size, direction * size, 1.0)),
+        Transform::from_xyz(hero.facing * 34.0, 40.0, 2.0)
+            .with_rotation(Quat::from_rotation_z(f32::to_radians(tilt * hero.facing)))
+            .with_scale(vec3(hero.facing * size, direction * size, 1.0)),
     ));
 }
 
 fn slash(
-    player: Single<(&Mochi, &Transform)>,
+    player: Single<(&Hero, &Transform)>,
     crowd: Query<(Entity, &Hungry, &Body, &Transform)>,
     breakables: Query<(Entity, &Breakable, &Transform)>,
     mut swing: ResMut<Swing>,
@@ -96,18 +96,18 @@ fn slash(
     mut bursts: MessageWriter<Burst>,
     mut sounds: MessageWriter<Sound>,
 ) {
-    let (mochi, transform) = *player;
+    let (hero, transform) = *player;
     let Action::Slashing {
         elapsed,
         swing: index,
-    } = mochi.action
+    } = hero.action
     else {
         return;
     };
     if !(SLASH_ACTIVE_FROM..SLASH_ACTIVE_UNTIL.min(SLASH_SECONDS)).contains(&elapsed) {
         return;
     }
-    let reach = slash_area(transform.translation.truncate(), mochi.facing);
+    let reach = slash_area(transform.translation.truncate(), hero.facing);
     for (entity, hungry, body, place) in &crowd {
         let is_touched = !reach
             .intersect(body.area(place.translation.truncate()))
@@ -118,7 +118,7 @@ fn slash(
             servings.write(Serve {
                 villager: entity,
                 portion: 1,
-                push: vec2(mochi.facing * 260.0, 150.0) * strength,
+                push: vec2(hero.facing * 260.0, 150.0) * strength,
             });
         }
     }
@@ -140,12 +140,12 @@ fn slash_area(feet: Vec2, facing: f32) -> Rect {
 }
 
 fn bite(
-    player: Single<(&Mochi, &Body, &Transform)>,
-    crowd: Query<(&Hungry, &Body, &Transform), Without<Mochi>>,
+    player: Single<(&Hero, &Body, &Transform)>,
+    crowd: Query<(&Hungry, &Body, &Transform), Without<Hero>>,
     mut bumps: MessageWriter<Bump>,
 ) {
-    let (mochi, body, transform) = *player;
-    if !mochi.is_vulnerable() {
+    let (hero, body, transform) = *player;
+    if !hero.is_vulnerable() {
         return;
     }
     let target = body.area(transform.translation.truncate());
@@ -191,25 +191,25 @@ pub fn serve_villagers(
     }
 }
 
-fn bump_mochi(
+fn bump_hero(
     mut bumps: MessageReader<Bump>,
-    player: Single<(&mut Mochi, &mut Body, &Transform)>,
+    player: Single<(&mut Hero, &mut Body, &Transform)>,
     mut stop: ResMut<HitStop>,
     mut shake: ResMut<Shake>,
     mut sounds: MessageWriter<Sound>,
 ) {
-    let (mut mochi, mut body, transform) = player.into_inner();
+    let (mut hero, mut body, transform) = player.into_inner();
     for bump in bumps.read() {
-        if !mochi.is_vulnerable() {
+        if !hero.is_vulnerable() {
             continue;
         }
         let away = (transform.translation.x - bump.from.x).signum();
-        mochi.take_hit();
+        hero.take_hit();
         body.velocity = vec2(away * 330.0, 370.0);
         body.is_grounded = false;
         stop.freeze(0.12);
         shake.jolt(0.75);
-        sounds.write(if mochi.is_fainted() {
+        sounds.write(if hero.is_fainted() {
             Sound::Fail
         } else {
             Sound::Hurt

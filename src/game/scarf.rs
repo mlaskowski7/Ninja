@@ -1,7 +1,7 @@
 use bevy::prelude::*;
 
 use super::gallery::Gallery;
-use super::mochi::Mochi;
+use super::hero::Hero;
 use super::{Screen, Step};
 
 const LINKS: usize = 12;
@@ -42,8 +42,8 @@ fn tie_scarf(mut commands: Commands, gallery: Res<Gallery>) {
     for index in 0..LINKS {
         let width = 1.0 - index as f32 / LINKS as f32 * 0.3;
         for (picture, depth, size) in [
-            (&gallery.mochi.scarf_shadow, 9.0, 1.0),
-            (&gallery.mochi.scarf_link, 9.1, 0.64),
+            (&gallery.hero.scarf_shadow, 9.0, 1.0),
+            (&gallery.hero.scarf_link, 9.1, 0.64),
         ] {
             commands.spawn((
                 Link { index },
@@ -55,12 +55,12 @@ fn tie_scarf(mut commands: Commands, gallery: Res<Gallery>) {
     }
 }
 
-fn flutter(time: Res<Time>, mochi: Single<(&Transform, &Mochi)>, mut scarf: Single<&mut Scarf>) {
-    let (transform, mochi) = *mochi;
-    let knot = transform.translation.truncate() + vec2(-9.0 * mochi.facing, 41.0);
+fn flutter(time: Res<Time>, hero: Single<(&Transform, &Hero)>, mut scarf: Single<&mut Scarf>) {
+    let (transform, hero) = *hero;
+    let knot = transform.translation.truncate() + vec2(-9.0 * hero.facing, 41.0);
     let seconds = time.delta_secs().min(1.0 / 30.0);
     let ripple = (time.elapsed_secs() * 9.0).sin() * 420.0;
-    let push = vec2(WIND.x * mochi.facing, WIND.y + ripple) * seconds * seconds;
+    let push = vec2(WIND.x * hero.facing, WIND.y + ripple) * seconds * seconds;
     let Scarf { points, previous } = &mut **scarf;
     if points[0].distance(knot) > 300.0 {
         points.fill(knot);

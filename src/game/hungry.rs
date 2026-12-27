@@ -5,7 +5,7 @@ use super::body::{Body, Solid, Solids};
 use super::effects::Burst;
 use super::gallery::Gallery;
 use super::gramps::Gramps;
-use super::mochi::Mochi;
+use super::hero::Hero;
 use super::rig::{Pose, Rig};
 use super::sound::Sound;
 use super::{Screen, Step};
@@ -132,10 +132,10 @@ impl Hungry {
         }
     }
 
-    fn think(&mut self, to_mochi: Vec2, seconds: f32) {
-        let distance = to_mochi.x.abs();
-        let can_see = distance < SIGHT && to_mochi.y.abs() < 170.0;
-        let can_bite = distance < BITE_RANGE && to_mochi.y.abs() < 80.0;
+    fn think(&mut self, to_hero: Vec2, seconds: f32) {
+        let distance = to_hero.x.abs();
+        let can_see = distance < SIGHT && to_hero.y.abs() < 170.0;
+        let can_bite = distance < BITE_RANGE && to_hero.y.abs() < 80.0;
         self.mood = match self.mood {
             Mood::Wander if can_see => Mood::Chase,
             Mood::Chase if can_bite => Mood::Windup {
@@ -152,7 +152,7 @@ impl Hungry {
             mood => mood.after(seconds),
         };
         if matches!(self.mood, Mood::Chase | Mood::Windup { .. }) && distance > 6.0 {
-            self.facing = to_mochi.x.signum();
+            self.facing = to_hero.x.signum();
         }
     }
 
@@ -269,17 +269,17 @@ pub fn spawn(commands: &mut Commands, gallery: &Gallery, villager: Villager, at:
 
 fn think(
     time: Res<Time>,
-    mochi: Single<(&Transform, &Mochi)>,
+    hero: Single<(&Transform, &Hero)>,
     mut crowd: Query<(&mut Hungry, &Transform), (With<Body>, Without<Gramps>)>,
     mut sounds: MessageWriter<Sound>,
 ) {
-    let (target, mochi) = *mochi;
+    let (target, hero) = *hero;
     for (mut hungry, transform) in &mut crowd {
-        let to_mochi = (target.translation - transform.translation).truncate();
-        let visible_offset = if mochi.is_fainted() {
+        let to_hero = (target.translation - transform.translation).truncate();
+        let visible_offset = if hero.is_fainted() {
             Vec2::splat(f32::MAX)
         } else {
-            to_mochi
+            to_hero
         };
         let previous = hungry.mood;
         hungry.think(visible_offset, time.delta_secs());

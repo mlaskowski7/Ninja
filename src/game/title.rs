@@ -65,7 +65,7 @@ fn show_title(mut commands: Commands, gallery: Res<Gallery>) {
         scoped.clone(),
     ));
     let heads = [
-        (gallery.mochi.head.sprite(), 0.0, 1.9),
+        (gallery.hero.head.sprite(), 0.0, 1.9),
         (
             gallery.hungry(Villager::Grandpa).head.sprite(),
             -300.0,
@@ -86,7 +86,7 @@ fn show_title(mut commands: Commands, gallery: Res<Gallery>) {
         ));
         if index == 0 {
             head.with_child((
-                gallery.mochi.eyes_open.sprite(),
+                gallery.hero.eyes_open.sprite(),
                 Transform::from_xyz(16.0, -2.0, 0.1),
             ));
         }

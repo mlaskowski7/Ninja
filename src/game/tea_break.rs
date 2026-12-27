@@ -116,21 +116,21 @@ fn set_table(mut commands: Commands, gallery: &Gallery, center: Vec2) {
             ));
             card.spawn(label("Esc", 18.0, vec3(-100.0, -312.0, 1.0)));
             card.spawn(label("Backspace", 18.0, vec3(100.0, -312.0, 1.0)));
-            seat_mochi(card, gallery);
+            seat_hero(card, gallery);
         });
 }
 
-fn seat_mochi(card: &mut ChildSpawnerCommands, gallery: &Gallery) {
-    let mochi = &gallery.mochi;
+fn seat_hero(card: &mut ChildSpawnerCommands, gallery: &Gallery) {
+    let hero = &gallery.hero;
     let parts = [
-        (Part::RestingHand, &mochi.hand, 0.6),
-        (Part::Body, &mochi.body, 0.1),
-        (Part::RightFoot, &mochi.foot, 0.2),
-        (Part::LeftFoot, &mochi.foot, 0.3),
-        (Part::Head, &mochi.head, 0.4),
-        (Part::Eyes, &mochi.eyes_blink, 0.5),
+        (Part::RestingHand, &hero.hand, 0.6),
+        (Part::Body, &hero.body, 0.1),
+        (Part::RightFoot, &hero.foot, 0.2),
+        (Part::LeftFoot, &hero.foot, 0.3),
+        (Part::Head, &hero.head, 0.4),
+        (Part::Eyes, &hero.eyes_blink, 0.5),
         (Part::Cup, &gallery.scenic.teacup, 0.7),
-        (Part::CupHand, &mochi.hand, 0.8),
+        (Part::CupHand, &hero.hand, 0.8),
     ];
     card.spawn((
         Transform::from_xyz(0.0, -80.0, 1.0).with_scale(Vec3::splat(MOCHI_SIZE)),

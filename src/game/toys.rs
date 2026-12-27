@@ -3,8 +3,8 @@ use bevy::prelude::*;
 use super::Step;
 use super::body::Body;
 use super::effects::Burst;
-use super::mochi::Mochi;
-use super::mochi_rig::MochiRig;
+use super::hero::Hero;
+use super::hero_rig::HeroRig;
 use super::rig::Rig;
 use super::sound::Sound;
 
@@ -36,21 +36,21 @@ fn swing(time: Res<Time>, mut pendulums: Query<(&Pendulum, &mut Transform)>) {
 }
 
 fn bounce(
-    player: Single<(&mut Mochi, &mut Body, &Transform)>,
-    mut rig: Single<&mut Rig, With<MochiRig>>,
-    mut drums: Query<&mut Transform, (With<Drum>, Without<Mochi>)>,
+    player: Single<(&mut Hero, &mut Body, &Transform)>,
+    mut rig: Single<&mut Rig, With<HeroRig>>,
+    mut drums: Query<&mut Transform, (With<Drum>, Without<Hero>)>,
     time: Res<Time>,
     mut bursts: MessageWriter<Burst>,
     mut sounds: MessageWriter<Sound>,
 ) {
-    let (mut mochi, mut body, transform) = player.into_inner();
+    let (mut hero, mut body, transform) = player.into_inner();
     let area = body.area(transform.translation.truncate());
     for mut drum in &mut drums {
         let skin = Rect::from_center_size(drum.translation.truncate(), DRUM_SIZE);
         let is_landing = body.velocity.y < -40.0 && area.min.y > skin.min.y + 10.0;
         if is_landing && !skin.intersect(area).is_empty() {
             body.velocity.y = DRUM_LIFT;
-            mochi.bounce();
+            hero.bounce();
             rig.squash = vec2(0.7, 1.35);
             drum.scale = vec3(1.2, 0.6, 1.0);
             bursts.write(Burst::Dust(skin.center()));

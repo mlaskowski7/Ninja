@@ -5,8 +5,8 @@ use super::body::{Body, Solid, SolidKind, Solids};
 use super::camera::Gaze;
 use super::effects::{Burst, HitStop, Shake};
 use super::gallery::Gallery;
+use super::hero::Hero;
 use super::hungry::{self, Hungry, Mood};
-use super::mochi::Mochi;
 use super::pickups::Hazard;
 use super::sound::{Sound, Tune};
 use super::stage::Rewind;
@@ -103,7 +103,7 @@ impl Gramps {
         &mut self,
         hungry: &mut Hungry,
         body: &Body,
-        to_mochi: Vec2,
+        to_hero: Vec2,
         seconds: f32,
     ) -> Option<Cue> {
         let tempo = if hungry.hunger() <= 0.5 {
@@ -112,7 +112,7 @@ impl Gramps {
             1.0
         };
         let (mood, cue) = match hungry.mood {
-            Mood::Asleep if to_mochi.x.abs() < WAKE_DISTANCE => (Mood::Chase, Some(Cue::WakeUp)),
+            Mood::Asleep if to_hero.x.abs() < WAKE_DISTANCE => (Mood::Chase, Some(Cue::WakeUp)),
             Mood::Chase => (self.lose_patience(tempo, seconds), None),
             Mood::Windup { left } if left <= 0.0 => (
                 Mood::Lunge {
@@ -195,27 +195,27 @@ fn scheme(
     mut commands: Commands,
     time: Res<Time>,
     gallery: Res<Gallery>,
-    mochi: Single<(&Transform, &Mochi)>,
-    boss: Single<(&mut Gramps, &mut Hungry, &mut Body, &Transform), Without<Mochi>>,
+    hero: Single<(&Transform, &Hero)>,
+    boss: Single<(&mut Gramps, &mut Hungry, &mut Body, &Transform), Without<Hero>>,
     mut solids: ResMut<Solids>,
     mut shake: ResMut<Shake>,
     mut sounds: MessageWriter<Sound>,
     mut tunes: MessageWriter<Tune>,
     mut whispers: MessageWriter<Whisper>,
 ) {
-    let (target, mochi) = *mochi;
-    if mochi.is_fainted() {
+    let (target, hero) = *hero;
+    if hero.is_fainted() {
         return;
     }
     let (mut gramps, mut hungry, mut body, transform) = boss.into_inner();
     let feet = transform.translation.truncate();
-    let to_mochi = target.translation.truncate() - feet;
-    let cue = gramps.decide(&mut hungry, &body, to_mochi, time.delta_secs());
+    let to_hero = target.translation.truncate() - feet;
+    let cue = gramps.decide(&mut hungry, &body, to_hero, time.delta_secs());
     if matches!(
         hungry.mood,
         Mood::Chase | Mood::Windup { .. } | Mood::Crouch { .. }
     ) {
-        hungry.facing = to_mochi.x.signum();
+        hungry.facing = to_hero.x.signum();
     }
     match cue {
         Some(Cue::WakeUp) => {
@@ -234,7 +234,7 @@ fn scheme(
         }
         Some(Cue::Jump) => {
             let airtime = 2.0 * LEAP_SPEED / GRAVITY;
-            let across = to_mochi.x.clamp(-LEAP_REACH, LEAP_REACH) / airtime;
+            let across = to_hero.x.clamp(-LEAP_REACH, LEAP_REACH) / airtime;
             body.velocity = vec2(across, LEAP_SPEED);
             sounds.write(Sound::Jump);
         }
@@ -426,7 +426,7 @@ mod tests {
     }
 
     #[test]
-    fn gramps_sleeps_until_mochi_comes_close() {
+    fn gramps_sleeps_until_hero_comes_close() {
         let mut gramps = Gramps::at(Vec2::ZERO);
         let mut hungry = sleeping_gramps();
         let far = vec2(-WAKE_DISTANCE - 1.0, 0.0);

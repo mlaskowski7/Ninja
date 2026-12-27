@@ -13,6 +13,8 @@ Updated 2026-12-27.
 - Mac app bundle with an icon: `tools/bundle_mac.sh`.
 
 - Story scenes, a stampede chase and the Big Gramps boss finish chapter 1.
+- The hero is Kage. Prologue and epilogue are illustrated, Kage and Suzu talk in
+  chat boxes during the level.
 - On-screen keycaps light up and can be clicked. Esc opens the tea break.
 - Daylight and ground colours change along the level.
 

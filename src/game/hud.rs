@@ -2,7 +2,7 @@ use bevy::prelude::*;
 
 use super::camera::{Gaze, VIEW_HEIGHT, half_view};
 use super::gallery::Gallery;
-use super::mochi::{MAX_ONIGIRI, Mochi};
+use super::hero::{Hero, MAX_ONIGIRI};
 use super::pickups::Journey;
 use super::text::label;
 use super::{Screen, Step};
@@ -49,7 +49,7 @@ fn spawn_hud(mut commands: Commands, gallery: Res<Gallery>) {
                 gallery.items.fish_cake.sprite(),
                 Transform::from_xyz(42.0, -88.0, 0.0),
             ));
-            hud.spawn((FishCakeCount, label("", 25.0, vec3(158.0, -88.0, 0.0))));
+            hud.spawn((FishCakeCount, label("", 25.0, vec3(172.0, -88.0, 0.0))));
         });
 }
 
@@ -64,11 +64,11 @@ fn pin_hud(
 
 fn show_onigiri(
     gallery: Res<Gallery>,
-    mochi: Single<&Mochi, Changed<Mochi>>,
+    hero: Single<&Hero, Changed<Hero>>,
     mut icons: Query<(&Onigiri, &mut Sprite)>,
 ) {
     for (icon, mut sprite) in &mut icons {
-        let picture = if icon.0 < mochi.onigiri {
+        let picture = if icon.0 < hero.onigiri {
             &gallery.items.onigiri
         } else {
             &gallery.items.onigiri_eaten
