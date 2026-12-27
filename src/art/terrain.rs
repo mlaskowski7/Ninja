@@ -18,6 +18,14 @@ impl TerrainStyle {
         soil: 0xb8744f,
         turf: 0x7ccf4f,
     };
+    pub const GOLDEN_AFTERNOON: Self = Self {
+        soil: 0xb0694a,
+        turf: 0xe2b93f,
+    };
+    pub const PURPLE_DUSK: Self = Self {
+        soil: 0x8a5a72,
+        turf: 0x5fb28d,
+    };
 }
 
 pub fn paint_terrain(size: (f32, f32), style: TerrainStyle, seed: u64) -> Canvas {

@@ -39,3 +39,18 @@ pub fn handwriting(words: impl Into<String>, size: f32, position: Vec3) -> impl 
         Transform::from_translation(position).with_scale(Vec3::splat(1.0 / SHARPNESS)),
     )
 }
+
+pub fn ink_label(words: impl Into<String>, size: f32, position: Vec3) -> impl Bundle {
+    (
+        Text2d::new(words),
+        TextFont {
+            font: FontSource::families(CARTOON_FONTS),
+            font_size: FontSize::Px(size * SHARPNESS),
+            weight: FontWeight::BOLD,
+            ..default()
+        },
+        TextColor(INK),
+        TextLayout::justify(Justify::Center),
+        Transform::from_translation(position).with_scale(Vec3::splat(1.0 / SHARPNESS)),
+    )
+}

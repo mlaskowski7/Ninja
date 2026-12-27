@@ -4,6 +4,61 @@ use super::Step;
 
 const STICK_DEADZONE: f32 = 0.3;
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Deed {
+    Left,
+    Right,
+    Jump,
+    Slide,
+    Slash,
+    Throw,
+    Confirm,
+    Pause,
+    Quit,
+}
+
+impl Deed {
+    const ALL: [Self; 9] = [
+        Self::Left,
+        Self::Right,
+        Self::Jump,
+        Self::Slide,
+        Self::Slash,
+        Self::Throw,
+        Self::Confirm,
+        Self::Pause,
+        Self::Quit,
+    ];
+
+    pub fn keys(self) -> impl Iterator<Item = KeyCode> {
+        let keys: &[KeyCode] = match self {
+            Self::Left => &[KeyCode::ArrowLeft, KeyCode::KeyA],
+            Self::Right => &[KeyCode::ArrowRight, KeyCode::KeyD],
+            Self::Jump => &[KeyCode::Space, KeyCode::ArrowUp, KeyCode::KeyW],
+            Self::Slide => &[KeyCode::ArrowDown, KeyCode::KeyS],
+            Self::Slash => &[KeyCode::KeyJ, KeyCode::KeyX, KeyCode::KeyQ],
+            Self::Throw => &[KeyCode::KeyK, KeyCode::KeyC, KeyCode::KeyE],
+            Self::Confirm => &[KeyCode::Space, KeyCode::Enter],
+            Self::Pause => &[KeyCode::Escape],
+            Self::Quit => &[KeyCode::Backspace],
+        };
+        keys.iter().copied()
+    }
+
+    fn button(self) -> Option<GamepadButton> {
+        match self {
+            Self::Left => Some(GamepadButton::DPadLeft),
+            Self::Right => Some(GamepadButton::DPadRight),
+            Self::Jump | Self::Confirm => Some(GamepadButton::South),
+            Self::Slide => Some(GamepadButton::East),
+            Self::Slash => Some(GamepadButton::West),
+            Self::Throw => Some(GamepadButton::North),
+            Self::Pause => Some(GamepadButton::Start),
+            Self::Quit => None,
+        }
+    }
+}
+
 #[derive(Resource, Debug, Default, Clone, Copy, PartialEq)]
 pub struct Controls {
     pub direction: f32,
@@ -14,6 +69,45 @@ pub struct Controls {
     pub throw: bool,
     pub confirm: bool,
     pub pause: bool,
+    pub quit: bool,
+}
+
+impl Controls {
+    pub fn hold(&mut self, deed: Deed) {
+        match deed {
+            Deed::Left => self.direction = -1.0,
+            Deed::Right => self.direction = 1.0,
+            Deed::Jump => self.is_jump_held = true,
+            _ => {}
+        }
+    }
+
+    pub fn press(&mut self, deed: Deed) {
+        match deed {
+            Deed::Left | Deed::Right => {}
+            Deed::Jump => self.jump = true,
+            Deed::Slide => self.slide = true,
+            Deed::Slash => self.slash = true,
+            Deed::Throw => self.throw = true,
+            Deed::Confirm => self.confirm = true,
+            Deed::Pause => self.pause = true,
+            Deed::Quit => self.quit = true,
+        }
+    }
+
+    pub fn is_doing(&self, deed: Deed) -> bool {
+        match deed {
+            Deed::Left => self.direction < 0.0,
+            Deed::Right => self.direction > 0.0,
+            Deed::Jump => self.is_jump_held,
+            Deed::Slide => self.slide,
+            Deed::Slash => self.slash,
+            Deed::Throw => self.throw,
+            Deed::Confirm => self.confirm,
+            Deed::Pause => self.pause,
+            Deed::Quit => self.quit,
+        }
+    }
 }
 
 pub fn plugin(app: &mut App) {
@@ -26,39 +120,44 @@ pub fn read_controls(
     gamepads: Query<&Gamepad>,
     mut controls: ResMut<Controls>,
 ) {
-    *controls = from_keyboard(&keys);
-    for gamepad in &gamepads {
-        controls.add_gamepad(gamepad);
-    }
-}
-
-fn from_keyboard(keys: &ButtonInput<KeyCode>) -> Controls {
-    let axis = |held: bool| if held { 1.0 } else { 0.0 };
-    Controls {
-        direction: axis(keys.any_pressed([KeyCode::ArrowRight, KeyCode::KeyD]))
-            - axis(keys.any_pressed([KeyCode::ArrowLeft, KeyCode::KeyA])),
-        is_jump_held: keys.any_pressed([KeyCode::Space, KeyCode::ArrowUp, KeyCode::KeyW]),
-        jump: keys.any_just_pressed([KeyCode::Space, KeyCode::ArrowUp, KeyCode::KeyW]),
-        slide: keys.any_just_pressed([KeyCode::ArrowDown, KeyCode::KeyS]),
-        slash: keys.any_just_pressed([KeyCode::KeyJ, KeyCode::KeyX, KeyCode::KeyQ]),
-        throw: keys.any_just_pressed([KeyCode::KeyK, KeyCode::KeyC, KeyCode::KeyE]),
-        confirm: keys.any_just_pressed([KeyCode::Space, KeyCode::Enter]),
-        pause: keys.just_pressed(KeyCode::Escape),
-    }
-}
-
-impl Controls {
-    fn add_gamepad(&mut self, gamepad: &Gamepad) {
-        let stick = gamepad.left_stick().x + gamepad.dpad().x;
-        if stick.abs() > STICK_DEADZONE {
-            self.direction = stick.signum();
+    *controls = Controls::default();
+    for deed in Deed::ALL {
+        let is_held = keys.any_pressed(deed.keys())
+            || gamepads
+                .iter()
+                .any(|pad| deed.button().is_some_and(|button| pad.pressed(button)));
+        let is_fresh = keys.any_just_pressed(deed.keys())
+            || gamepads
+                .iter()
+                .any(|pad| deed.button().is_some_and(|button| pad.just_pressed(button)));
+        if is_held {
+            controls.hold(deed);
         }
-        self.is_jump_held |= gamepad.pressed(GamepadButton::South);
-        self.jump |= gamepad.just_pressed(GamepadButton::South);
-        self.slide |= gamepad.just_pressed(GamepadButton::East);
-        self.slash |= gamepad.just_pressed(GamepadButton::West);
-        self.throw |= gamepad.just_pressed(GamepadButton::North);
-        self.confirm |= gamepad.just_pressed(GamepadButton::South);
-        self.pause |= gamepad.just_pressed(GamepadButton::Start);
+        if is_fresh {
+            controls.press(deed);
+        }
+    }
+    if keys.any_pressed(Deed::Left.keys()) && keys.any_pressed(Deed::Right.keys()) {
+        controls.direction = 0.0;
+    }
+    for pad in &gamepads {
+        if pad.left_stick().x.abs() > STICK_DEADZONE {
+            controls.direction = pad.left_stick().x.signum();
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn every_pressed_deed_is_reported_back() {
+        for deed in Deed::ALL {
+            let mut controls = Controls::default();
+            controls.hold(deed);
+            controls.press(deed);
+            assert!(controls.is_doing(deed), "{deed:?} was lost");
+        }
     }
 }

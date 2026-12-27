@@ -5,17 +5,19 @@ use crate::art::Villager;
 
 pub const GROUND_DEPTH: f32 = 420.0;
 const LEDGE_THICKNESS: f32 = 40.0;
-const NARUTO_SPACING: f32 = 46.0;
+const FISH_CAKE_SPACING: f32 = 46.0;
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum Thing {
-    Naruto,
+    FishCake,
     Onigiri,
     ChopstickBundle,
     NoodleStand,
     StickyBush,
     Sawhorse,
     HangingLog,
+    SwingingLog,
+    Drum,
     Hungry(Villager),
     BigGramps,
     Stampede,
@@ -84,24 +86,24 @@ impl Course {
         self
     }
 
-    pub fn naruto_row(self, offset: f32, height: f32, count: usize) -> Self {
+    pub fn fish_cake_row(self, offset: f32, height: f32, count: usize) -> Self {
         (0..count).fold(self, |course, index| {
             course.with_raised(
-                Thing::Naruto,
-                offset + index as f32 * NARUTO_SPACING,
+                Thing::FishCake,
+                offset + index as f32 * FISH_CAKE_SPACING,
                 height,
             )
         })
     }
 
-    pub fn naruto_arc(self, offset: f32, height: f32, count: usize) -> Self {
+    pub fn fish_cake_arc(self, offset: f32, height: f32, count: usize) -> Self {
         let last = (count.max(2) - 1) as f32;
         (0..count).fold(self, |course, index| {
             let progress = index as f32 / last;
             let lift = 4.0 * progress * (1.0 - progress) * 70.0;
             course.with_raised(
-                Thing::Naruto,
-                offset + index as f32 * NARUTO_SPACING,
+                Thing::FishCake,
+                offset + index as f32 * FISH_CAKE_SPACING,
                 height + lift,
             )
         })

@@ -13,6 +13,7 @@ mod combat;
 mod effects;
 mod gramps;
 mod hud;
+mod keycaps;
 mod mochi_rig;
 mod projectiles;
 mod rig;
@@ -21,8 +22,11 @@ mod sound;
 mod stage;
 mod stampede;
 mod story;
+mod tea_break;
 mod text;
 mod title;
+mod toys;
+mod whispers;
 
 use bevy::prelude::*;
 
@@ -58,6 +62,10 @@ pub struct GamePlugin {
     pub presence: Presence,
 }
 
+fn is_awake(clock: Res<Time<Virtual>>) -> bool {
+    !clock.is_paused()
+}
+
 impl Plugin for GamePlugin {
     fn build(&self, app: &mut App) {
         let window = Window {
@@ -78,7 +86,8 @@ impl Plugin for GamePlugin {
                 Step::Sense,
                 (Step::Think, Step::Move, Step::Fight)
                     .chain()
-                    .run_if(in_state(Screen::Playing)),
+                    .run_if(in_state(Screen::Playing))
+                    .run_if(is_awake),
                 Step::Show,
             )
                 .chain(),
@@ -97,6 +106,10 @@ impl Plugin for GamePlugin {
             story::plugin,
             gramps::plugin,
             stampede::plugin,
+            keycaps::plugin,
+            tea_break::plugin,
+            toys::plugin,
+            whispers::plugin,
         ))
         .add_plugins((
             stage::plugin,

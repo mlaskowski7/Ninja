@@ -5,6 +5,7 @@ mod items;
 mod mochi;
 mod palette;
 mod scenery;
+mod scenic;
 mod terrain;
 
 pub use canvas::{Canvas, PIXELS_PER_UNIT, Shape};
@@ -12,4 +13,5 @@ pub use hungry::{HungryArt, Villager};
 pub use items::ItemArt;
 pub use mochi::MochiArt;
 pub use scenery::{SCENERY_HEIGHT, SCENERY_WIDTH, SceneryArt};
+pub use scenic::ScenicArt;
 pub use terrain::{TERRAIN_MARGIN, TerrainStyle, paint_terrain};

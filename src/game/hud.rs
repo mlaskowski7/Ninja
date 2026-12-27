@@ -1,7 +1,6 @@
 use bevy::prelude::*;
 
 use super::camera::{Gaze, VIEW_HEIGHT, half_view};
-use super::controls::Controls;
 use super::gallery::Gallery;
 use super::mochi::{MAX_ONIGIRI, Mochi};
 use super::pickups::Journey;
@@ -17,17 +16,13 @@ struct Hud;
 struct Onigiri(u8);
 
 #[derive(Component, Debug)]
-struct NarutoCount;
-
-#[derive(Component, Debug)]
-struct PauseCard;
+struct FishCakeCount;
 
 pub fn plugin(app: &mut App) {
     app.add_systems(OnEnter(Screen::Playing), spawn_hud)
-        .add_systems(OnExit(Screen::Playing), resume)
         .add_systems(
             Update,
-            (toggle_pause, pin_hud, show_onigiri, show_naruto)
+            (pin_hud, show_onigiri, show_fish_cake)
                 .in_set(Step::Show)
                 .run_if(in_state(Screen::Playing)),
         );
@@ -51,10 +46,10 @@ fn spawn_hud(mut commands: Commands, gallery: Res<Gallery>) {
                 ));
             }
             hud.spawn((
-                gallery.items.naruto.sprite(),
+                gallery.items.fish_cake.sprite(),
                 Transform::from_xyz(42.0, -88.0, 0.0),
             ));
-            hud.spawn((NarutoCount, label("0", 27.0, vec3(96.0, -88.0, 0.0))));
+            hud.spawn((FishCakeCount, label("", 25.0, vec3(158.0, -88.0, 0.0))));
         });
 }
 
@@ -84,44 +79,12 @@ fn show_onigiri(
     }
 }
 
-fn show_naruto(journey: Res<Journey>, mut count: Single<&mut Text2d, With<NarutoCount>>) {
-    let words = journey.naruto.to_string();
+fn show_fish_cake(journey: Res<Journey>, mut count: Single<&mut Text2d, With<FishCakeCount>>) {
+    let words = format!(
+        "Fish cakes {}/{}",
+        journey.fish_cake, journey.fish_cake_total
+    );
     if count.0 != words {
         count.0 = words;
     }
-}
-
-fn toggle_pause(
-    mut commands: Commands,
-    controls: Res<Controls>,
-    gaze: Res<Gaze>,
-    mut clock: ResMut<Time<Virtual>>,
-    card: Query<Entity, With<PauseCard>>,
-) {
-    if !controls.pause {
-        return;
-    }
-    if clock.is_paused() {
-        clock.unpause();
-        for entity in &card {
-            commands.entity(entity).despawn();
-        }
-    } else {
-        clock.pause();
-        commands
-            .spawn((
-                PauseCard,
-                Sprite::from_color(
-                    Color::srgba(0.16, 0.1, 0.24, 0.6),
-                    vec2(4000.0, VIEW_HEIGHT * 1.5),
-                ),
-                Transform::from_translation(gaze.0.extend(95.0)),
-                DespawnOnExit(Screen::Playing),
-            ))
-            .with_child(label("Tea break\n\nEsc to carry on", 48.0, Vec3::Z));
-    }
-}
-
-fn resume(mut clock: ResMut<Time<Virtual>>) {
-    clock.unpause();
 }

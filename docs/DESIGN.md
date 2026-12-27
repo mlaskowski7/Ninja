@@ -54,4 +54,4 @@ enormous rice cooker sitting at it.
 | Zombie chasing from the left | Stampede sequences |
 | Enemy ninja, robot with a gun | Chapters 2 and 3 |
 | Bushes slow you unless cut | Sticky rice bushes, same rule |
-| Score, high score, save | Naruto swirls, endless mode, autosave |
+| Score, high score, save | Fish cakes, endless mode, autosave |

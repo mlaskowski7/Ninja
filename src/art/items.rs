@@ -2,7 +2,7 @@ use std::f32::consts::TAU;
 
 use super::auntie::auntie;
 use super::canvas::{Canvas, Shape};
-use super::palette::{GOLD, INK, SCARF, WHITE, rgb, rgba};
+use super::palette::{GOLD, INK, SCARF, STEEL, WHITE, rgb, rgba};
 
 const WOOD: u32 = 0xc98350;
 const RICE: u32 = 0xfffaf0;
@@ -12,7 +12,7 @@ const PINK: u32 = 0xff7fa5;
 #[derive(Debug)]
 pub struct ItemArt {
     pub chopsticks: Canvas,
-    pub naruto: Canvas,
+    pub fish_cake: Canvas,
     pub onigiri: Canvas,
     pub onigiri_eaten: Canvas,
     pub noodle_stand: Canvas,
@@ -35,7 +35,7 @@ impl ItemArt {
     pub fn paint() -> Self {
         Self {
             chopsticks: chopsticks(),
-            naruto: naruto(),
+            fish_cake: fish_cake(),
             onigiri: onigiri(),
             onigiri_eaten: onigiri_eaten(),
             noodle_stand: noodle_stand(),
@@ -73,7 +73,7 @@ fn chopsticks() -> Canvas {
     canvas
 }
 
-fn naruto() -> Canvas {
+fn fish_cake() -> Canvas {
     let mut canvas = Canvas::centered(44.0, 44.0);
     let scallops = 10;
     let edge: Vec<_> = (0..scallops * 2)
@@ -211,7 +211,10 @@ fn sticky_bush() -> Canvas {
 }
 
 fn sawhorse() -> Canvas {
-    let mut canvas = Canvas::centered(84.0, 70.0);
+    let mut canvas = Canvas::centered(92.0, 96.0);
+    for x in [-27.0, -9.0, 9.0, 27.0] {
+        spike(&mut canvas, (x, -16.0), 0.0);
+    }
     for (x, lean) in [(-24.0, 12.0), (24.0, -12.0)] {
         canvas.at((x, 8.0), lean, |canvas| {
             canvas.toon(&Shape::rounded_rect((0.0, 0.0), (9.0, 50.0), 3.0), WOOD);
@@ -232,8 +235,24 @@ fn sawhorse() -> Canvas {
     canvas
 }
 
+fn spike(canvas: &mut Canvas, root: (f32, f32), degrees: f32) {
+    canvas.at(root, degrees, |canvas| {
+        let cone = Shape::polygon(&[(-8.0, 3.0), (0.0, -21.0), (8.0, 3.0)]);
+        canvas.toon_with(&cone, STEEL, |clip| {
+            let tip = Shape::polygon(&[(-4.0, -10.0), (0.0, -24.0), (4.0, -10.0)]);
+            clip.fill(&tip, rgb(SCARF));
+        });
+    });
+}
+
 fn log() -> Canvas {
-    let mut canvas = Canvas::centered(130.0, 52.0);
+    let mut canvas = Canvas::centered(150.0, 92.0);
+    for x in [-40.0, -14.0, 12.0] {
+        spike(&mut canvas, (x, -14.0), 0.0);
+        spike(&mut canvas, (x, 14.0), 180.0);
+    }
+    spike(&mut canvas, (-54.0, 0.0), -90.0);
+    spike(&mut canvas, (56.0, 0.0), 90.0);
     canvas.toon(&Shape::rounded_rect((0.0, 0.0), (118.0, 36.0), 15.0), WOOD);
     canvas.toon(&Shape::ellipse((50.0, 0.0), (11.0, 18.0)), 0xf0c48c);
     canvas.stroke(&Shape::ellipse((50.0, 0.0), (5.0, 9.0)), rgb(WOOD), 2.4);

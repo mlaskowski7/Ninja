@@ -3,7 +3,9 @@ use bevy::platform::collections::HashMap;
 use bevy::prelude::*;
 use bevy::render::render_resource::{Extent3d, TextureDimension, TextureFormat};
 
-use crate::art::{Canvas, HungryArt, ItemArt, MochiArt, PIXELS_PER_UNIT, SceneryArt, Villager};
+use crate::art::{
+    Canvas, HungryArt, ItemArt, MochiArt, PIXELS_PER_UNIT, SceneryArt, ScenicArt, Villager,
+};
 
 #[derive(Debug, Clone)]
 pub struct Picture {
@@ -82,8 +84,11 @@ pictures!(MochiPictures from MochiArt {
 });
 pictures!(HungryPictures from HungryArt { head, fed_head, jaw, body, hand, foot });
 pictures!(ItemPictures from ItemArt {
-    chopsticks, naruto, onigiri, onigiri_eaten, noodle_stand, lantern_glow, sticky_bush,
+    chopsticks, fish_cake, onigiri, onigiri_eaten, noodle_stand, lantern_glow, sticky_bush,
     sawhorse, log, slash, spark, steam, leaf, gate, sign, panel, shockwave, auntie,
+});
+pictures!(ScenicPictures from ScenicArt {
+    stone_lantern, boulder, flowers, bunting, drum, cushion, teacup, small_key, wide_key,
 });
 pictures!(SceneryPictures from SceneryArt { sky, mountains, hills, grove, foreground });
 
@@ -91,6 +96,7 @@ pictures!(SceneryPictures from SceneryArt { sky, mountains, hills, grove, foregr
 pub struct Gallery {
     pub mochi: MochiPictures,
     pub items: ItemPictures,
+    pub scenic: ScenicPictures,
     pub scenery: SceneryPictures,
     hungry: HashMap<Villager, HungryPictures>,
 }
@@ -116,6 +122,7 @@ impl FromWorld for Gallery {
         Self {
             mochi: MochiPictures::develop(&MochiArt::paint(), &mut images),
             items: ItemPictures::develop(&ItemArt::paint(), &mut images),
+            scenic: ScenicPictures::develop(&ScenicArt::paint(), &mut images),
             scenery: SceneryPictures::develop(&SceneryArt::bamboo_road(), &mut images),
             hungry,
         }

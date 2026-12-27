@@ -1,6 +1,7 @@
 use std::{env, fs};
 
 use bevy::camera::RenderTarget;
+use bevy::input::InputSystems;
 use bevy::prelude::*;
 use bevy::render::render_resource::TextureFormat;
 use bevy::render::view::screenshot::{Screenshot, save_to_disk};
@@ -15,6 +16,8 @@ use ninja::game::{GamePlugin, Presence, Screen, Step};
 const PHOTO_EVERY_SECONDS: f32 = 1.7;
 const TITLE_SECONDS: f32 = 2.0;
 const PAGE_SECONDS: f32 = 0.3;
+const TEA_AFTER_SECONDS: f32 = 2.0;
+const TEA_SECONDS: f32 = 8.0;
 const RESULTS_SECONDS: f32 = 1.5;
 const PATIENCE_SECONDS: f32 = 75.0;
 const BOSS_REACH: f32 = 330.0;
@@ -27,6 +30,7 @@ enum Scene {
     Level,
     Stampede,
     Boss,
+    TeaBreak,
 }
 
 impl Scene {
@@ -34,6 +38,7 @@ impl Scene {
         match env::args().nth(1).as_deref() {
             Some("stampede") => Self::Stampede,
             Some("boss") => Self::Boss,
+            Some("tea") => Self::TeaBreak,
             _ => Self::Level,
         }
     }
@@ -43,12 +48,13 @@ impl Scene {
             Self::Level => "target/playtest/level",
             Self::Stampede => "target/playtest/stampede",
             Self::Boss => "target/playtest/boss",
+            Self::TeaBreak => "target/playtest/tea",
         }
     }
 
     fn landmark(self) -> Option<Thing> {
         match self {
-            Self::Level => None,
+            Self::Level | Self::TeaBreak => None,
             Self::Stampede => Some(Thing::Stampede),
             Self::Boss => Some(Thing::BigGramps),
         }
@@ -83,6 +89,13 @@ fn main() -> AppExit {
         .add_systems(PostStartup, load_film)
         .add_systems(Update, (take_photo, give_up))
         .add_systems(Update, stop_at_scene_end.run_if(in_state(Screen::Playing)))
+        .add_systems(
+            PreUpdate,
+            enjoy_tea
+                .after(InputSystems)
+                .run_if(in_state(Screen::Playing))
+                .run_if(resource_equals(Scene::TeaBreak)),
+        )
         .add_systems(Update, celebrate.run_if(in_state(Screen::Delivered)))
         .run()
 }
@@ -140,6 +153,23 @@ fn stand_before(course: &Course, landmark: Thing) -> Option<Vec2> {
         .next_back()
 }
 
+fn enjoy_tea(
+    time: Res<Time<Real>>,
+    mut elapsed: Local<f32>,
+    mut keys: ResMut<ButtonInput<KeyCode>>,
+    mut exit: MessageWriter<AppExit>,
+) {
+    let before = *elapsed;
+    *elapsed += time.delta_secs();
+    if before < TEA_AFTER_SECONDS && *elapsed >= TEA_AFTER_SECONDS {
+        keys.press(KeyCode::Escape);
+    }
+    if *elapsed > TEA_AFTER_SECONDS + TEA_SECONDS {
+        info!("the bot enjoyed the tea");
+        exit.write(AppExit::Success);
+    }
+}
+
 fn position_of(course: &Course, thing: Thing) -> Option<Vec2> {
     let placement = course
         .placements
@@ -158,7 +188,7 @@ fn stop_at_scene_end(
     let end = match *scene {
         Scene::Level => Thing::Stampede,
         Scene::Stampede => Thing::BigGramps,
-        Scene::Boss => return,
+        Scene::Boss | Scene::TeaBreak => return,
     };
     let is_done =
         position_of(&course, end).is_some_and(|spot| player.translation.x > spot.x - 900.0);
@@ -207,7 +237,8 @@ fn play(
         && (is_pit_ahead || body.is_against_wall || next_thing(Thing::Sawhorse, 120.0)))
         || wants_air_jump
         || (body.is_against_wall && body.velocity.y < 0.0);
-    controls.slide = body.is_grounded && next_thing(Thing::HangingLog, 130.0);
+    controls.slide = body.is_grounded
+        && (next_thing(Thing::HangingLog, 130.0) || next_thing(Thing::SwingingLog, 150.0));
     if let Some((_, place)) = foe
         && body.is_grounded
     {

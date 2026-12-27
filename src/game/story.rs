@@ -173,7 +173,7 @@ fn show_card(mut commands: Commands, gallery: Res<Gallery>, gaze: Res<Gaze>, tal
         ))
         .with_children(|card| {
             card.spawn((Words, handwriting("", 27.0, vec3(text_left, text_top, 1.0))));
-            card.spawn(label("Space", 20.0, vec3(460.0, -100.0, 1.0)));
+            card.spawn(label("Space or click", 20.0, vec3(430.0, -100.0, 1.0)));
             if !is_narrated {
                 card.spawn(handwriting(
                     speaker.name(),

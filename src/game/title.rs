@@ -57,7 +57,11 @@ fn show_title(mut commands: Commands, gallery: Res<Gallery>) {
             rest: -65.0,
             phase: 0.0,
         },
-        label("Press Space to start", 30.0, vec3(0.0, -65.0, CARD_DEPTH)),
+        label(
+            "Press Space or click to start",
+            30.0,
+            vec3(0.0, -65.0, CARD_DEPTH),
+        ),
         scoped.clone(),
     ));
     let heads = [
@@ -93,8 +97,8 @@ fn show_results(mut commands: Commands, journey: Res<Journey>, gaze: Res<Gaze>) 
     let minutes = (journey.seconds / 60.0) as u32;
     let seconds = journey.seconds as u32 % 60;
     let summary = format!(
-        "Delivered!\n\nNaruto  {} / {}\nTime  {minutes}:{seconds:02}\nFaints  {}\n\nPress Space",
-        journey.naruto, journey.naruto_total, journey.faints
+        "Delivered!\n\nFish cakes  {} / {}\nTime  {minutes}:{seconds:02}\nFaints  {}\n\nPress Space or click",
+        journey.fish_cake, journey.fish_cake_total, journey.faints
     );
     commands.spawn((
         label(summary, 44.0, gaze.0.extend(CARD_DEPTH)),

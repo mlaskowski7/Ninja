@@ -6,6 +6,7 @@ use super::effects::Burst;
 use super::mochi::{MAX_ONIGIRI, Mochi};
 use super::sound::Sound;
 use super::story::Tale;
+use super::whispers::Whisper;
 use super::{Screen, Step};
 
 const STICKY_SECONDS: f32 = 1.6;
@@ -15,8 +16,8 @@ const BOB_HEIGHT: f32 = 5.0;
 
 #[derive(Resource, Debug, Default, Clone, Copy)]
 pub struct Journey {
-    pub naruto: u32,
-    pub naruto_total: u32,
+    pub fish_cake: u32,
+    pub fish_cake_total: u32,
     pub checkpoint: Vec2,
     pub seconds: f32,
     pub faints: u32,
@@ -24,7 +25,7 @@ pub struct Journey {
 
 #[derive(Component, Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Pickup {
-    Naruto,
+    FishCake,
     Onigiri,
     Chopsticks,
 }
@@ -71,6 +72,14 @@ pub fn plugin(app: &mut App) {
         .add_systems(Update, bob.in_set(Step::Show));
 }
 
+fn whisper(words: &'static str, spot: Vec2) -> Whisper {
+    Whisper {
+        words,
+        at: spot + Vec2::Y * 95.0,
+        seconds: 1.8,
+    }
+}
+
 fn collect(
     mut commands: Commands,
     mut journey: ResMut<Journey>,
@@ -78,6 +87,7 @@ fn collect(
     pickups: Query<(Entity, &Pickup, &Transform)>,
     mut bursts: MessageWriter<Burst>,
     mut sounds: MessageWriter<Sound>,
+    mut whispers: MessageWriter<Whisper>,
 ) {
     let (mut mochi, body, transform) = player.into_inner();
     let reach = body.area(transform.translation.truncate());
@@ -90,16 +100,21 @@ fn collect(
             continue;
         }
         match pickup {
-            Pickup::Naruto => {
-                journey.naruto += 1;
-                sounds.write(Sound::Naruto);
+            Pickup::FishCake => {
+                journey.fish_cake += 1;
+                if journey.fish_cake == 1 {
+                    whispers.write(whisper("Fish cake! Collect them all", spot));
+                }
+                sounds.write(Sound::FishCake);
             }
             Pickup::Onigiri => {
                 mochi.onigiri = (mochi.onigiri + 1).min(MAX_ONIGIRI);
+                whispers.write(whisper("Rice ball! +1 health", spot));
                 sounds.write(Sound::Unlock);
             }
             Pickup::Chopsticks => {
                 mochi.has_chopsticks = true;
+                whispers.write(whisper("Throwing chopsticks!", spot));
                 sounds.write(Sound::Unlock);
             }
         }
@@ -134,6 +149,7 @@ fn stick(
     player: Single<(&mut Mochi, &Body, &Transform)>,
     bushes: Query<(Entity, &Breakable, &Transform), With<StickyBush>>,
     mut bursts: MessageWriter<Burst>,
+    mut whispers: MessageWriter<Whisper>,
 ) {
     let (mut mochi, body, transform) = player.into_inner();
     let reach = body.area(transform.translation.truncate());
@@ -141,6 +157,7 @@ fn stick(
         let spot = place.translation.truncate();
         if !bush.area(spot).intersect(reach).is_empty() {
             mochi.sticky = STICKY_SECONDS;
+            whispers.write(whisper("So... sticky...", spot));
             bursts.write(Burst::Steam(spot));
             commands.entity(entity).despawn();
         }
@@ -153,6 +170,7 @@ fn warm_stand(
     mut stands: Query<(&mut NoodleStand, &Transform), Without<Mochi>>,
     mut bursts: MessageWriter<Burst>,
     mut sounds: MessageWriter<Sound>,
+    mut whispers: MessageWriter<Whisper>,
 ) {
     let (mut mochi, transform) = player.into_inner();
     let chest = transform.translation.truncate() + Vec2::Y * 40.0;
@@ -165,6 +183,7 @@ fn warm_stand(
             mochi.onigiri = MAX_ONIGIRI;
             bursts.write(Burst::Steam(spot));
             sounds.write(Sound::Checkpoint);
+            whispers.write(whisper("Hot noodles! Checkpoint", spot));
         }
     }
 }

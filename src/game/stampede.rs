@@ -165,10 +165,21 @@ fn run_along(
     time: Res<Time>,
     solids: Res<Solids>,
     stampede: Single<&Stampede>,
-    mut runners: Query<(Entity, &Runner, &mut Hungry, &mut Transform)>,
+    mut runners: Query<(
+        Entity,
+        &Runner,
+        &mut Hungry,
+        &mut Transform,
+        &mut Visibility,
+    )>,
 ) {
     let seconds = time.delta_secs();
-    for (entity, runner, mut hungry, mut transform) in &mut runners {
+    for (entity, runner, mut hungry, mut transform, mut visibility) in &mut runners {
+        *visibility = if stampede.phase == Phase::Lurking {
+            Visibility::Hidden
+        } else {
+            Visibility::Inherited
+        };
         hungry.mood = match stampede.phase {
             Phase::Gone => {
                 commands.entity(entity).despawn();

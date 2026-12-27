@@ -1,6 +1,8 @@
 use bevy::prelude::*;
+use rand::rngs::SmallRng;
+use rand::{Rng, SeedableRng};
 
-use super::body::{Body, Solid, Solids};
+use super::body::{Body, Solid, SolidKind, Solids};
 use super::chapter_one;
 use super::course::{Course, Placement, Thing};
 use super::effects::Burst;
@@ -10,6 +12,7 @@ use super::pickups::{
     Bobbing, Breakable, Finish, Hazard, Journey, NoodleStand, Pickup, StickyBush,
 };
 use super::text::label;
+use super::toys::{Drum, Pendulum};
 use super::{Screen, Step, gramps, hungry, mochi_rig, stampede};
 use crate::art::{TERRAIN_MARGIN, TerrainStyle, paint_terrain};
 
@@ -17,6 +20,10 @@ const START: Vec2 = vec2(110.0, 4.0);
 const PIT_DEPTH: f32 = -330.0;
 const FAINT_SECONDS: f32 = 1.3;
 const LOG_CLEARANCE: f32 = 70.0;
+const SWING_LENGTH: f32 = 520.0;
+const ROPE_COLOR: Color = Color::srgb(0.42, 0.29, 0.25);
+const DECOR_CLEARANCE: f32 = 130.0;
+const DECOR_SPACING: std::ops::Range<f32> = 230.0..420.0;
 
 #[derive(Message, Debug, Clone, Copy)]
 pub struct Rewind;
@@ -35,7 +42,11 @@ pub fn plugin(app: &mut App) {
 fn build_stage(mut commands: Commands, gallery: Res<Gallery>, mut images: ResMut<Assets<Image>>) {
     let course = chapter_one::bamboo_road();
     for solid in &course.solids {
-        spawn_terrain(&mut commands, &mut images, solid);
+        let style = terrain_style(solid.area.min.x / course.length());
+        spawn_terrain(&mut commands, &mut images, solid, style);
+        if solid.kind == SolidKind::Block {
+            scatter_decor(&mut commands, &gallery, &course, solid);
+        }
     }
     for placement in &course.placements {
         spawn_thing(&mut commands, &gallery, *placement);
@@ -43,25 +54,73 @@ fn build_stage(mut commands: Commands, gallery: Res<Gallery>, mut images: ResMut
     spawn_mochi(&mut commands, &gallery);
     commands.insert_resource(Journey {
         checkpoint: START,
-        naruto_total: count_naruto(&course),
+        fish_cake_total: count_fish_cake(&course),
         ..default()
     });
     commands.insert_resource(Solids(course.solids.clone()));
     commands.insert_resource(course);
 }
 
-fn count_naruto(course: &Course) -> u32 {
-    let naruto = course
+fn count_fish_cake(course: &Course) -> u32 {
+    let fish_cake = course
         .placements
         .iter()
-        .filter(|placement| placement.thing == Thing::Naruto);
-    naruto.count() as u32
+        .filter(|placement| placement.thing == Thing::FishCake);
+    fish_cake.count() as u32
 }
 
-fn spawn_terrain(commands: &mut Commands, images: &mut Assets<Image>, solid: &Solid) {
+fn terrain_style(progress: f32) -> TerrainStyle {
+    if progress < 0.34 {
+        TerrainStyle::BAMBOO_ROAD
+    } else if progress < 0.74 {
+        TerrainStyle::GOLDEN_AFTERNOON
+    } else {
+        TerrainStyle::PURPLE_DUSK
+    }
+}
+
+fn is_crowded(course: &Course, x: f32) -> bool {
+    course.placements.iter().any(|placement| {
+        !matches!(placement.thing, Thing::FishCake | Thing::Hungry(_))
+            && (placement.at.x - x).abs() < DECOR_CLEARANCE
+    })
+}
+
+fn scatter_decor(commands: &mut Commands, gallery: &Gallery, course: &Course, solid: &Solid) {
+    let scenic = &gallery.scenic;
+    let choices = [
+        (&scenic.stone_lantern, 54.0),
+        (&scenic.boulder, 28.0),
+        (&scenic.flowers, 26.0),
+        (&scenic.bunting, 88.0),
+        (&scenic.flowers, 26.0),
+    ];
+    let mut rng = SmallRng::seed_from_u64(u64::from(solid.area.max.x.to_bits()));
+    let mut x = solid.area.min.x + rng.random_range(60.0..200.0);
+    while x < solid.area.max.x - 170.0 {
+        let (picture, lift) = choices[rng.random_range(0..choices.len())];
+        if is_crowded(course, x) {
+            x += DECOR_SPACING.start;
+            continue;
+        }
+        commands.spawn((
+            picture.sprite(),
+            Transform::from_xyz(x, solid.area.max.y + lift, -4.0),
+            DespawnOnExit(Screen::Playing),
+        ));
+        x += rng.random_range(DECOR_SPACING);
+    }
+}
+
+fn spawn_terrain(
+    commands: &mut Commands,
+    images: &mut Assets<Image>,
+    solid: &Solid,
+    style: TerrainStyle,
+) {
     let size = solid.area.size();
     let seed = solid.area.min.x.to_bits();
-    let canvas = paint_terrain((size.x, size.y), TerrainStyle::BAMBOO_ROAD, u64::from(seed));
+    let canvas = paint_terrain((size.x, size.y), style, u64::from(seed));
     let picture = Picture::develop(&canvas, images);
     let corner = vec2(
         solid.area.min.x - TERRAIN_MARGIN,
@@ -100,11 +159,11 @@ fn spawn_thing(commands: &mut Commands, gallery: &Gallery, Placement { thing, at
             .id()
     };
     match thing {
-        Thing::Naruto => {
-            let entity = place(&items.naruto, 0.0, 3.0);
+        Thing::FishCake => {
+            let entity = place(&items.fish_cake, 0.0, 3.0);
             commands
                 .entity(entity)
-                .insert((Pickup::Naruto, Bobbing { rest: at.y }));
+                .insert((Pickup::FishCake, Bobbing { rest: at.y }));
         }
         Thing::Onigiri => {
             let entity = place(&items.onigiri, 34.0, 3.0);
@@ -151,6 +210,32 @@ fn spawn_thing(commands: &mut Commands, gallery: &Gallery, Placement { thing, at
                 spawn_rope(commands, at + vec2(side, LOG_CLEARANCE));
             }
         }
+        Thing::SwingingLog => {
+            let entity = place(&items.log, LOG_CLEARANCE, 4.0);
+            commands
+                .entity(entity)
+                .insert((
+                    Hazard {
+                        size: vec2(96.0, 28.0),
+                    },
+                    Pendulum {
+                        pivot: at + Vec2::Y * (LOG_CLEARANCE + SWING_LENGTH),
+                        length: SWING_LENGTH,
+                    },
+                ))
+                .with_children(|log| {
+                    for side in [-40.0, 40.0] {
+                        log.spawn((
+                            Sprite::from_color(ROPE_COLOR, vec2(5.0, SWING_LENGTH)),
+                            Transform::from_xyz(side, SWING_LENGTH / 2.0, -0.1),
+                        ));
+                    }
+                });
+        }
+        Thing::Drum => {
+            let entity = place(&gallery.scenic.drum, 29.0, 4.0);
+            commands.entity(entity).insert(Drum);
+        }
         Thing::Hungry(villager) => {
             hungry::spawn(commands, gallery, villager, at);
         }
@@ -172,7 +257,7 @@ fn spawn_thing(commands: &mut Commands, gallery: &Gallery, Placement { thing, at
 fn spawn_rope(commands: &mut Commands, knot: Vec2) {
     const ROPE_LENGTH: f32 = 700.0;
     commands.spawn((
-        Sprite::from_color(Color::srgb(0.42, 0.29, 0.25), vec2(5.0, ROPE_LENGTH)),
+        Sprite::from_color(ROPE_COLOR, vec2(5.0, ROPE_LENGTH)),
         Transform::from_translation((knot + Vec2::Y * ROPE_LENGTH / 2.0).extend(3.5)),
         DespawnOnExit(Screen::Playing),
     ));

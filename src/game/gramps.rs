@@ -11,6 +11,7 @@ use super::pickups::Hazard;
 use super::sound::{Sound, Tune};
 use super::stage::Rewind;
 use super::text::label;
+use super::whispers::Whisper;
 use super::{Screen, Step};
 use crate::art::Villager;
 
@@ -70,11 +71,6 @@ struct Bar;
 
 #[derive(Component, Debug)]
 struct BarFill;
-
-#[derive(Component, Debug)]
-struct Speech {
-    left: f32,
-}
 
 impl Gramps {
     fn at(home: Vec2) -> Self {
@@ -181,7 +177,7 @@ pub fn plugin(app: &mut App) {
                 .after(super::combat::serve_villagers)
                 .in_set(Step::Fight),
         )
-        .add_systems(Update, (pin_bar, finish_speech).in_set(Step::Show));
+        .add_systems(Update, pin_bar.in_set(Step::Show));
 }
 
 pub fn spawn(commands: &mut Commands, gallery: &Gallery, at: Vec2) {
@@ -205,6 +201,7 @@ fn scheme(
     mut shake: ResMut<Shake>,
     mut sounds: MessageWriter<Sound>,
     mut tunes: MessageWriter<Tune>,
+    mut whispers: MessageWriter<Whisper>,
 ) {
     let (target, mochi) = *mochi;
     if mochi.is_fainted() {
@@ -224,7 +221,11 @@ fn scheme(
         Some(Cue::WakeUp) => {
             solids.0.extend(gramps.walls());
             spawn_bar(&mut commands);
-            shout(&mut commands, feet);
+            whispers.write(Whisper {
+                words: "NO CUTTING IN LINE!",
+                at: feet + vec2(-60.0, 290.0),
+                seconds: 2.4,
+            });
             sounds.write(Sound::Alert);
             tunes.write(Tune::Boss);
         }
@@ -358,7 +359,7 @@ fn start_over(
     mut commands: Commands,
     mut rewinds: MessageReader<Rewind>,
     boss: Single<(&mut Gramps, &mut Hungry, &mut Body, &mut Transform)>,
-    leftovers: Query<Entity, Or<(With<Bar>, With<Shockwave>, With<Grandkid>, With<Speech>)>>,
+    leftovers: Query<Entity, Or<(With<Bar>, With<Shockwave>, With<Grandkid>)>>,
     mut solids: ResMut<Solids>,
     mut tunes: MessageWriter<Tune>,
 ) {
@@ -375,31 +376,6 @@ fn start_over(
     body.velocity = Vec2::ZERO;
     transform.translation = gramps.home.extend(transform.translation.z);
     tunes.write(Tune::Forest);
-}
-
-fn shout(commands: &mut Commands, feet: Vec2) {
-    commands.spawn((
-        Speech { left: 2.2 },
-        label(
-            "NO CUTTING IN LINE!",
-            40.0,
-            (feet + vec2(-60.0, 300.0)).extend(50.0),
-        ),
-        DespawnOnExit(Screen::Playing),
-    ));
-}
-
-fn finish_speech(
-    mut commands: Commands,
-    time: Res<Time>,
-    mut speeches: Query<(Entity, &mut Speech)>,
-) {
-    for (entity, mut speech) in &mut speeches {
-        speech.left -= time.delta_secs();
-        if speech.left <= 0.0 {
-            commands.entity(entity).despawn();
-        }
-    }
 }
 
 fn spawn_bar(commands: &mut Commands) {

@@ -42,7 +42,7 @@ fn scene() -> Canvas {
     sheet.stamp(&items.sticky_bush, (690.0, 527.0), 0.0);
     sheet.stamp(&items.sawhorse, (1100.0, 470.0), 0.0);
     for (x, y) in [(560.0, 310.0), (620.0, 295.0), (680.0, 310.0)] {
-        sheet.stamp(&items.naruto, (x, y), 0.0);
+        sheet.stamp(&items.fish_cake, (x, y), 0.0);
     }
     stamp_mochi(&mut sheet, (380.0, 560.0));
     for (index, villager) in Villager::ALL.into_iter().enumerate() {
@@ -110,7 +110,7 @@ fn items() -> Canvas {
     );
     let row = [
         &art.chopsticks,
-        &art.naruto,
+        &art.fish_cake,
         &art.onigiri,
         &art.onigiri_eaten,
         &art.log,

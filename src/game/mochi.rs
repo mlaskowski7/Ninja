@@ -16,8 +16,8 @@ const STICKY_SPEED: f32 = 130.0;
 const GROUND_GRIP: f32 = 14.0;
 const AIR_GRIP: f32 = 7.0;
 
-const JUMP_SPEED: f32 = 760.0;
-const AIR_JUMP_SPEED: f32 = 690.0;
+const JUMP_SPEED: f32 = 815.0;
+const AIR_JUMP_SPEED: f32 = 725.0;
 const RISING_GRAVITY: f32 = 2000.0;
 const FALLING_GRAVITY: f32 = 2700.0;
 const RELEASED_GRAVITY: f32 = 4600.0;
@@ -60,6 +60,7 @@ pub struct Mochi {
     coyote: f32,
     jump_buffer: f32,
     has_air_jump: bool,
+    is_bouncing: bool,
     combo_timeout: f32,
     next_swing: u8,
 }
@@ -76,6 +77,7 @@ impl Default for Mochi {
             coyote: 0.0,
             jump_buffer: 0.0,
             has_air_jump: true,
+            is_bouncing: false,
             combo_timeout: 0.0,
             next_swing: 0,
         }
@@ -105,6 +107,12 @@ impl Mochi {
 
     pub fn is_vulnerable(&self) -> bool {
         self.mercy <= 0.0 && !self.is_fainted()
+    }
+
+    pub fn bounce(&mut self) {
+        self.is_bouncing = true;
+        self.has_air_jump = true;
+        self.coyote = 0.0;
     }
 
     pub fn take_hit(&mut self) {
@@ -154,6 +162,7 @@ impl Mochi {
         };
         self.jump_buffer = 0.0;
         self.coyote = 0.0;
+        self.is_bouncing = false;
         Some(leap)
     }
 
@@ -330,7 +339,7 @@ fn travel(
     } else if body.is_grounded {
         body.velocity.x.smooth_nudge(&0.0, AIR_GRIP, seconds);
     }
-    let gravity = gravity_for(body.velocity.y, controls.is_jump_held);
+    let gravity = gravity_for(body.velocity.y, controls.is_jump_held || mochi.is_bouncing);
     body.velocity.y = (body.velocity.y - gravity * seconds).max(-TERMINAL_SPEED);
 
     let was_grounded = body.is_grounded;
