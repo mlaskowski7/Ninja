@@ -1,5 +1,6 @@
 use bevy::prelude::*;
 
+use super::tea_break::Talk;
 use super::text::label;
 use super::{Screen, Step};
 
@@ -14,6 +15,7 @@ pub struct Whisper {
 }
 
 #[derive(Component, Debug)]
+#[require(Talk)]
 struct Fading {
     left: f32,
 }

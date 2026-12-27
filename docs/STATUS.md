@@ -15,7 +15,9 @@ Updated 2026-12-28.
 - Story scenes, a stampede chase and the Big Gramps boss finish chapter 1.
 - The hero is Kage. Prologue and epilogue are illustrated, Kage and Suzu talk in
   chat boxes during the level.
-- On-screen keycaps light up and can be clicked. Esc opens the tea break.
+- On-screen keycaps light up and can be clicked. The row shows only what the hero can
+  do right now, so Throw appears with the first chopsticks. Esc opens the tea break:
+  the hero in the level sits down and drinks, there is no second figure.
 - Chapter 2, Lantern Night: rooftops, Express couriers whose parcels can be slashed
   back, timed fireworks and the Suzu boss fight.
 - Chapter 3, the Steam Keep: conveyor belts, steam vents, Kettlebots that lob hot rice,

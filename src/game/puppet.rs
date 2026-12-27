@@ -1,12 +1,12 @@
 use bevy::prelude::*;
 
-use super::Step;
 use super::body::Body;
 use super::foe::Foe;
 use super::gallery::{Gallery, NinjaPictures, Picture};
 use super::hero::{Action, Hero, SLASH_SECONDS};
 use super::rig::{Pose, Rig};
 use super::sound::Sound;
+use super::{Step, is_awake};
 
 const STRIDE_RATE: f32 = 0.048;
 const FULL_PACE: f32 = 345.0;
@@ -49,14 +49,28 @@ pub(super) enum Part {
     Sword,
 }
 
+impl Part {
+    pub(super) fn depth(self) -> f32 {
+        match self {
+            Self::BackHand => -0.4,
+            Self::BackFoot => -0.3,
+            Self::FrontFoot => -0.2,
+            Self::Body => 0.0,
+            Self::Head => 0.2,
+            Self::Eyes => 0.3,
+            Self::Sword => 0.4,
+            Self::FrontHand => 0.5,
+        }
+    }
+}
+
 pub fn plugin(app: &mut App) {
     app.add_systems(
         Update,
         (
             (follow_hero, animate).chain(),
-            look_around,
+            (look_around, blink_when_hurt).run_if(is_awake),
             flash_when_fed,
-            blink_when_hurt,
         )
             .in_set(Step::Show),
     );
@@ -68,23 +82,23 @@ pub fn spawn_puppet(
     held: &Picture,
 ) -> Entity {
     let parts = [
-        (Part::BackHand, &art.hand, -0.4),
-        (Part::BackFoot, &art.foot, -0.3),
-        (Part::FrontFoot, &art.foot, -0.2),
-        (Part::Body, &art.body, 0.0),
-        (Part::Head, &art.head, 0.2),
-        (Part::Eyes, &art.eyes_open, 0.3),
-        (Part::Sword, held, 0.4),
-        (Part::FrontHand, &art.hand, 0.5),
+        (Part::BackHand, &art.hand),
+        (Part::BackFoot, &art.foot),
+        (Part::FrontFoot, &art.foot),
+        (Part::Body, &art.body),
+        (Part::Head, &art.head),
+        (Part::Eyes, &art.eyes_open),
+        (Part::Sword, held),
+        (Part::FrontHand, &art.hand),
     ];
     parent
         .spawn(Puppet::default())
         .with_children(|rig| {
-            for (part, picture, depth) in parts {
+            for (part, picture) in parts {
                 rig.spawn((
                     part,
                     picture.sprite(),
-                    Transform::from_xyz(0.0, 40.0, depth),
+                    Transform::from_xyz(0.0, 40.0, part.depth()),
                 ));
             }
         })

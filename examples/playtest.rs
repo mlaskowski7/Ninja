@@ -21,6 +21,7 @@ const TITLE_SECONDS: f32 = 2.0;
 const PAGE_SECONDS: f32 = 0.85;
 const TEA_AFTER_SECONDS: f32 = 2.0;
 const TEA_SECONDS: f32 = 8.0;
+const AFTER_TEA_SECONDS: f32 = 2.5;
 const RESULTS_SECONDS: f32 = 1.5;
 const ENDLESS_ENOUGH: f32 = 14_000.0;
 const PATIENCE_SECONDS: f32 = 75.0;
@@ -208,17 +209,27 @@ fn stand_before(course: &Course, landmark: Thing) -> Option<Vec2> {
 
 fn enjoy_tea(
     time: Res<Time<Real>>,
+    clock: Res<Time<Virtual>>,
     mut elapsed: Local<f32>,
     mut keys: ResMut<ButtonInput<KeyCode>>,
     mut exit: MessageWriter<AppExit>,
 ) {
     let before = *elapsed;
     *elapsed += time.delta_secs();
-    if before < TEA_AFTER_SECONDS && *elapsed >= TEA_AFTER_SECONDS {
+    let is_due = |moment: f32| before < moment && *elapsed >= moment;
+    let standing_up = TEA_AFTER_SECONDS + TEA_SECONDS;
+    keys.release(KeyCode::Escape);
+    if is_due(TEA_AFTER_SECONDS) || is_due(standing_up) {
         keys.press(KeyCode::Escape);
     }
-    if *elapsed > TEA_AFTER_SECONDS + TEA_SECONDS {
-        info!("the bot enjoyed the tea");
+    if *elapsed < standing_up + AFTER_TEA_SECONDS {
+        return;
+    }
+    if clock.is_paused() {
+        error!("the bot never got up from the tea");
+        exit.write(AppExit::error());
+    } else {
+        info!("the bot enjoyed the tea and ran on");
         exit.write(AppExit::Success);
     }
 }

@@ -7,12 +7,16 @@ use super::camera::{Gaze, VIEW_HEIGHT};
 use super::controls::{Controls, Deed};
 use super::gallery::Gallery;
 use super::keycaps::{CapSize, cap};
-use super::rig::Pose;
+use super::puppet::{HeroPuppet, Part};
+use super::rig::{Pose, Rig};
 use super::text::label;
-use super::{Screen, Step};
+use super::{Screen, Step, is_awake};
 
+const SHADE_DEPTH: f32 = 8.8;
 const CARD_DEPTH: f32 = 95.0;
-const MOCHI_SIZE: f32 = 2.3;
+const CROSSED_LEGS_DEPTH: f32 = 0.1;
+const CUSHION_RISE: f32 = 9.0;
+const CALM: f32 = 0.35;
 const SIP_EVERY_SECONDS: f32 = 5.0;
 const SIP_SECONDS: f32 = 1.6;
 const STEAM_PUFFS: usize = 3;
@@ -25,20 +29,15 @@ const WISDOM: [&str; 5] = [
     "The dead are also taking a break.\nThey insisted.",
 ];
 
+/// Anything spoken on screen, which falls silent while Kage drinks.
+#[derive(Component, Debug, Default)]
+pub struct Talk;
+
 #[derive(Component, Debug)]
 struct Card;
 
-#[derive(Component, Debug, Clone, Copy, PartialEq, Eq)]
-enum Part {
-    Body,
-    Head,
-    Eyes,
-    LeftFoot,
-    RightFoot,
-    RestingHand,
-    CupHand,
-    Cup,
-}
+#[derive(Component, Debug)]
+struct Teacup;
 
 #[derive(Component, Debug)]
 struct Steam(usize);
@@ -52,32 +51,42 @@ pub fn plugin(app: &mut App) {
                 .after(super::keycaps::click_caps)
                 .run_if(in_state(Screen::Playing)),
         )
-        .add_systems(Update, (meditate, rise_steam).in_set(Step::Show));
+        .add_systems(
+            Update,
+            (
+                (meditate, lift_cup, rise_steam)
+                    .chain()
+                    .run_if(not(is_awake)),
+                uncross_legs.run_if(is_awake),
+                hush,
+            )
+                .in_set(Step::Show),
+        );
 }
 
 fn toggle(
-    commands: Commands,
+    mut commands: Commands,
     controls: Res<Controls>,
     gaze: Res<Gaze>,
     gallery: Res<Gallery>,
     mut clock: ResMut<Time<Virtual>>,
-    card: Query<Entity, With<Card>>,
+    table: Query<Entity, With<Card>>,
+    hero: Single<Entity, With<HeroPuppet>>,
 ) {
     if !controls.pause {
         return;
     }
     if clock.is_paused() {
         clock.unpause();
-        clear_table(commands, card);
+        for entity in &table {
+            commands.entity(entity).despawn();
+        }
     } else {
         clock.pause();
-        set_table(commands, &gallery, gaze.0);
-    }
-}
-
-fn clear_table(mut commands: Commands, card: Query<Entity, With<Card>>) {
-    for entity in &card {
-        commands.entity(entity).despawn();
+        set_table(&mut commands, &gallery, gaze.0);
+        commands
+            .entity(*hero)
+            .with_children(|seat| serve_tea(seat, &gallery));
     }
 }
 
@@ -91,21 +100,27 @@ fn resume(mut clock: ResMut<Time<Virtual>>) {
     clock.unpause();
 }
 
-fn set_table(mut commands: Commands, gallery: &Gallery, center: Vec2) {
+fn set_table(commands: &mut Commands, gallery: &Gallery, center: Vec2) {
     let wisdom = WISDOM.choose(&mut rand::rng()).copied().unwrap_or_default();
+    commands.spawn((
+        Card,
+        Sprite::from_color(
+            Color::srgba(0.16, 0.1, 0.24, 0.62),
+            vec2(4000.0, VIEW_HEIGHT * 1.5),
+        ),
+        Transform::from_translation(center.extend(SHADE_DEPTH)),
+        DespawnOnExit(Screen::Playing),
+    ));
     commands
         .spawn((
             Card,
-            Sprite::from_color(
-                Color::srgba(0.16, 0.1, 0.24, 0.72),
-                vec2(4000.0, VIEW_HEIGHT * 1.5),
-            ),
             Transform::from_translation(center.extend(CARD_DEPTH)),
+            Visibility::default(),
             DespawnOnExit(Screen::Playing),
         ))
         .with_children(|card| {
             card.spawn(label("Tea break", 58.0, vec3(0.0, 270.0, 1.0)));
-            card.spawn(label(wisdom, 28.0, vec3(0.0, -170.0, 1.0)));
+            card.spawn(label(wisdom, 28.0, vec3(0.0, 185.0, 1.0)));
             card.spawn((
                 cap(gallery, Deed::Pause, CapSize::Wide, "Carry on"),
                 Transform::from_xyz(-100.0, -265.0, 1.0).with_scale(Vec3::splat(1.3)),
@@ -116,86 +131,120 @@ fn set_table(mut commands: Commands, gallery: &Gallery, center: Vec2) {
             ));
             card.spawn(label("Esc", 18.0, vec3(-100.0, -312.0, 1.0)));
             card.spawn(label("Backspace", 18.0, vec3(100.0, -312.0, 1.0)));
-            seat_hero(card, gallery);
         });
 }
 
-fn seat_hero(card: &mut ChildSpawnerCommands, gallery: &Gallery) {
-    let hero = &gallery.hero;
-    let parts = [
-        (Part::RestingHand, &hero.hand, 0.6),
-        (Part::Body, &hero.body, 0.1),
-        (Part::RightFoot, &hero.foot, 0.2),
-        (Part::LeftFoot, &hero.foot, 0.3),
-        (Part::Head, &hero.head, 0.4),
-        (Part::Eyes, &hero.eyes_blink, 0.5),
-        (Part::Cup, &gallery.scenic.teacup, 0.7),
-        (Part::CupHand, &hero.hand, 0.8),
-    ];
-    card.spawn((
-        Transform::from_xyz(0.0, -80.0, 1.0).with_scale(Vec3::splat(MOCHI_SIZE)),
-        Visibility::default(),
-    ))
-    .with_children(|seat| {
+fn serve_tea(seat: &mut ChildSpawnerCommands, gallery: &Gallery) {
+    seat.spawn((
+        Card,
+        gallery.scenic.cushion.sprite(),
+        Transform::from_xyz(0.0, CUSHION_RISE, -0.7),
+    ));
+    let cup = cup_spot(0.0);
+    seat.spawn((
+        Card,
+        Teacup,
+        gallery.scenic.teacup.sprite(),
+        Transform::from_translation(cup.offset.extend(0.45)),
+    ));
+    for index in 0..STEAM_PUFFS {
         seat.spawn((
-            gallery.scenic.cushion.sprite(),
-            Transform::from_xyz(0.0, 0.0, 0.0),
+            Card,
+            Steam(index),
+            gallery.items.steam.sprite(),
+            Transform::from_translation(cup.offset.extend(0.6)).with_scale(Vec3::ZERO),
         ));
-        for (part, picture, depth) in parts {
-            seat.spawn((
-                part,
-                picture.sprite(),
-                Transform::from_translation(seated(part, 0.0).offset.extend(depth)),
-            ));
-        }
-        for index in 0..STEAM_PUFFS {
-            seat.spawn((
-                Steam(index),
-                gallery.items.steam.sprite(),
-                Transform::from_xyz(30.0, 30.0, 0.9),
-            ));
-        }
-    });
+    }
+}
+
+fn is_sipping(now: f32) -> bool {
+    now % SIP_EVERY_SECONDS > SIP_EVERY_SECONDS - SIP_SECONDS
+}
+
+fn hover(now: f32) -> f32 {
+    CUSHION_RISE + 12.0 + (now * 1.6).sin() * 3.0
+}
+
+fn cup_spot(now: f32) -> Pose {
+    if is_sipping(now) {
+        Pose::at(27.0, hover(now) + 49.0).turned(22.0)
+    } else {
+        Pose::at(27.0, hover(now) + 23.0)
+    }
 }
 
 fn seated(part: Part, now: f32) -> Pose {
     let breath = (now * 1.6).sin();
-    let hover = 12.0 + breath * 3.0;
-    let is_sipping = now % SIP_EVERY_SECONDS > SIP_EVERY_SECONDS - SIP_SECONDS;
-    let cup = if is_sipping {
-        vec2(27.0, 49.0)
-    } else {
-        vec2(27.0, 23.0)
-    };
+    let hover = hover(now);
+    let cup = cup_spot(now).offset;
+    let nod = if is_sipping(now) { 7.0 } else { breath * 1.5 };
     match part {
         Part::Body => Pose::at(0.0, hover + 18.0).scaled(vec2(1.0 + breath * 0.02, 1.0)),
-        Part::Head => {
-            Pose::at(3.0, hover + 53.0 + breath).turned(if is_sipping { 7.0 } else { breath * 1.5 })
-        }
-        Part::Eyes => Pose::at(19.0, hover + 51.0 + breath),
-        Part::LeftFoot => Pose::at(13.0, hover + 2.0).turned(172.0),
-        Part::RightFoot => Pose::at(-11.0, hover + 2.0).turned(8.0),
-        Part::RestingHand => Pose::at(-22.0, hover + 12.0),
-        Part::Cup => Pose::at(cup.x, hover + cup.y).turned(if is_sipping { 22.0 } else { 0.0 }),
-        Part::CupHand => Pose::at(cup.x + 6.0, hover + cup.y - 5.0),
+        Part::Head => Pose::at(3.0, hover + 53.0 + breath).turned(nod),
+        Part::Eyes => Pose::at(19.0, hover + 51.0 + breath).turned(nod),
+        Part::FrontFoot => Pose::at(13.0, hover + 2.0).turned(172.0),
+        Part::BackFoot => Pose::at(-11.0, hover + 2.0).turned(8.0),
+        Part::BackHand => Pose::at(-22.0, hover + 12.0),
+        Part::FrontHand => Pose::at(cup.x + 6.0, cup.y - 5.0),
+        Part::Sword => Pose::at(-17.0, hover + 30.0).turned(-146.0),
     }
 }
 
-fn meditate(time: Res<Time<Real>>, mut parts: Query<(&Part, &mut Transform)>) {
-    for (part, mut transform) in &mut parts {
-        let pose = seated(*part, time.elapsed_secs());
-        pose.settle(&mut transform, time.delta_secs() * 0.35);
+fn meditate(
+    time: Res<Time<Real>>,
+    gallery: Res<Gallery>,
+    hero: Single<(&Children, &mut Visibility, &mut Rig), With<HeroPuppet>>,
+    mut parts: Query<(&Part, &mut Transform, &mut Sprite)>,
+) {
+    let (children, mut visibility, mut rig) = hero.into_inner();
+    *visibility = Visibility::Inherited;
+    rig.squash = Vec2::ONE;
+    for child in children {
+        let Ok((part, mut transform, mut sprite)) = parts.get_mut(*child) else {
+            continue;
+        };
+        seated(*part, time.elapsed_secs()).settle(&mut transform, time.delta_secs() * CALM);
+        match part {
+            Part::FrontFoot | Part::BackFoot => transform.translation.z = CROSSED_LEGS_DEPTH,
+            Part::Eyes => sprite.image = gallery.hero.eyes_blink.image().clone(),
+            _ => {}
+        }
     }
+}
+
+fn hush(clock: Res<Time<Virtual>>, mut talk: Query<&mut Visibility, With<Talk>>) {
+    let wanted = if clock.is_paused() {
+        Visibility::Hidden
+    } else {
+        Visibility::Inherited
+    };
+    for mut visibility in &mut talk {
+        visibility.set_if_neq(wanted);
+    }
+}
+
+fn uncross_legs(
+    hero: Single<&Children, With<HeroPuppet>>,
+    mut parts: Query<(&Part, &mut Transform)>,
+) {
+    for child in *hero {
+        if let Ok((part @ (Part::FrontFoot | Part::BackFoot), mut transform)) =
+            parts.get_mut(*child)
+        {
+            transform.translation.z = part.depth();
+        }
+    }
+}
+
+fn lift_cup(time: Res<Time<Real>>, mut cup: Single<&mut Transform, With<Teacup>>) {
+    cup_spot(time.elapsed_secs()).settle(&mut cup, time.delta_secs() * CALM);
 }
 
 fn rise_steam(
     time: Res<Time<Real>>,
-    mut puffs: Query<(&Steam, &mut Transform, &mut Sprite), Without<Part>>,
-    cup: Query<(&Part, &Transform)>,
+    mut puffs: Query<(&Steam, &mut Transform, &mut Sprite), Without<Teacup>>,
+    cup: Single<&Transform, With<Teacup>>,
 ) {
-    let Some((_, cup)) = cup.iter().find(|(part, _)| **part == Part::Cup) else {
-        return;
-    };
     for (steam, mut transform, mut sprite) in &mut puffs {
         let offset = steam.0 as f32 / STEAM_PUFFS as f32;
         let progress = (time.elapsed_secs() / STEAM_SECONDS + offset).fract();

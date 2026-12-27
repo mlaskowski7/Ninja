@@ -3,11 +3,13 @@ use bevy::prelude::*;
 use super::camera::{Gaze, VIEW_HEIGHT, half_view};
 use super::controls::{Controls, Deed, read_controls};
 use super::gallery::Gallery;
+use super::hero::Hero;
 use super::text::{ink_label, label};
 use super::{Screen, Step};
 
 const CAPS_DEPTH: f32 = 88.0;
 const CAPS_RISE: f32 = 36.0;
+const HINT_SPACING: f32 = 8.0;
 const PRESSED_TINT: Color = Color::srgb(1.0, 0.8, 0.42);
 
 #[derive(Component, Debug)]
@@ -17,7 +19,14 @@ pub struct Keycap {
 }
 
 #[derive(Component, Debug)]
-struct CapRow;
+struct CapRow(Abilities);
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Abilities {
+    Resting,
+    NoThrowing,
+    Everything,
+}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum CapSize {
@@ -26,18 +35,22 @@ pub enum CapSize {
 }
 
 pub fn plugin(app: &mut App) {
-    app.add_systems(OnEnter(Screen::Playing), lay_out_caps)
-        .add_systems(
-            Update,
-            (
-                click_caps,
-                click_onwards.run_if(not(in_state(Screen::Playing))),
-            )
-                .chain()
-                .after(read_controls)
-                .in_set(Step::Sense),
+    app.add_systems(
+        Update,
+        (
+            click_caps,
+            click_onwards.run_if(not(in_state(Screen::Playing))),
         )
-        .add_systems(Update, (pin_caps, light_up).in_set(Step::Show));
+            .chain()
+            .after(read_controls)
+            .in_set(Step::Sense),
+    )
+    .add_systems(
+        Update,
+        (lay_out_caps, pin_caps, light_up)
+            .chain()
+            .in_set(Step::Show),
+    );
 }
 
 pub fn cap(gallery: &Gallery, deed: Deed, size: CapSize, words: &str) -> impl Bundle {
@@ -55,31 +68,109 @@ pub fn cap(gallery: &Gallery, deed: Deed, size: CapSize, words: &str) -> impl Bu
     )
 }
 
-fn lay_out_caps(mut commands: Commands, gallery: Res<Gallery>) {
-    let caps = [
-        (Deed::Left, CapSize::Small, "A", "", -330.0),
-        (Deed::Right, CapSize::Small, "D", "Run", -276.0),
-        (Deed::Jump, CapSize::Wide, "Space", "Jump", -130.0),
-        (Deed::Slash, CapSize::Small, "J", "Slash", 20.0),
-        (Deed::Slide, CapSize::Small, "S", "Slide", 142.0),
-        (Deed::Throw, CapSize::Small, "K", "Throw", 264.0),
-        (Deed::Pause, CapSize::Small, "Esc", "Tea", 390.0),
-    ];
+const HINTS: [Hint; 7] = [
+    Hint::new(Deed::Left, CapSize::Small, "A", "", 4.0),
+    Hint::new(Deed::Right, CapSize::Small, "D", "Run", 60.0),
+    Hint::new(Deed::Jump, CapSize::Wide, "Space", "Jump", 60.0),
+    Hint::new(Deed::Slash, CapSize::Small, "J", "Slash", 60.0),
+    Hint::new(Deed::Slide, CapSize::Small, "S", "Slide", 60.0),
+    Hint::new(Deed::Throw, CapSize::Small, "K", "Throw", 60.0),
+    Hint::new(Deed::Pause, CapSize::Small, "Esc", "Tea", 50.0),
+];
+
+#[derive(Debug, Clone, Copy)]
+struct Hint {
+    deed: Deed,
+    size: CapSize,
+    key: &'static str,
+    action: &'static str,
+    words_width: f32,
+}
+
+impl Hint {
+    const fn new(
+        deed: Deed,
+        size: CapSize,
+        key: &'static str,
+        action: &'static str,
+        words_width: f32,
+    ) -> Self {
+        Self {
+            deed,
+            size,
+            key,
+            action,
+            words_width,
+        }
+    }
+
+    fn width(&self) -> f32 {
+        self.size.width() + self.words_width + HINT_SPACING
+    }
+}
+
+impl CapSize {
+    fn width(self) -> f32 {
+        match self {
+            Self::Small => 50.0,
+            Self::Wide => 124.0,
+        }
+    }
+}
+
+impl Abilities {
+    fn of(hero: &Hero, clock: &Time<Virtual>) -> Self {
+        if clock.is_paused() {
+            Self::Resting
+        } else if hero.has_chopsticks {
+            Self::Everything
+        } else {
+            Self::NoThrowing
+        }
+    }
+
+    fn include(self, deed: Deed) -> bool {
+        match self {
+            Self::Resting => false,
+            Self::NoThrowing => deed != Deed::Throw,
+            Self::Everything => true,
+        }
+    }
+}
+
+fn lay_out_caps(
+    mut commands: Commands,
+    gallery: Res<Gallery>,
+    clock: Res<Time<Virtual>>,
+    hero: Single<&Hero>,
+    rows: Query<(Entity, &CapRow)>,
+) {
+    let abilities = Abilities::of(&hero, &clock);
+    if rows.iter().any(|(_, row)| row.0 == abilities) {
+        return;
+    }
+    for (entity, _) in &rows {
+        commands.entity(entity).despawn();
+    }
+    let hints = HINTS.iter().filter(|hint| abilities.include(hint.deed));
+    let mut x = -hints.clone().map(Hint::width).sum::<f32>() / 2.0;
     commands
         .spawn((
-            CapRow,
+            CapRow(abilities),
             Transform::default(),
             Visibility::default(),
             DespawnOnExit(Screen::Playing),
         ))
         .with_children(|row| {
-            for (deed, size, key, action, x) in caps {
+            for hint in hints {
+                let cap_width = hint.size.width();
                 row.spawn((
-                    cap(&gallery, deed, size, key),
-                    Transform::from_xyz(x, 0.0, 0.0),
+                    cap(&gallery, hint.deed, hint.size, hint.key),
+                    Transform::from_xyz(x + cap_width / 2.0, 0.0, 0.0),
                 ));
-                let half_cap = if size == CapSize::Wide { 62.0 } else { 25.0 };
-                row.spawn(label(action, 18.0, vec3(x + half_cap + 30.0, 0.0, 0.0)));
+                let words_middle = x + cap_width + hint.words_width / 2.0;
+                row.spawn(label(hint.action, 18.0, vec3(words_middle, 0.0, 0.0)));
+                x += hint.width();
             }
         });
 }
@@ -192,5 +283,14 @@ mod tests {
     fn clicking_beside_a_keycap_does_nothing() {
         let controls = controls_after_click(vec2(640.0, 360.0));
         assert_eq!(controls, Controls::default());
+    }
+
+    #[test]
+    fn throwing_is_hinted_only_once_it_is_learned() {
+        let clock = Time::<Virtual>::default();
+        let mut hero = Hero::default();
+        assert!(!Abilities::of(&hero, &clock).include(Deed::Throw));
+        hero.has_chopsticks = true;
+        assert!(Abilities::of(&hero, &clock).include(Deed::Throw));
     }
 }

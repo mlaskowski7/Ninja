@@ -8,6 +8,7 @@ use super::effects::Burst;
 use super::gallery::Gallery;
 use super::hero::Hero;
 use super::sound::Sound;
+use super::tea_break::Talk;
 use super::text::handwriting;
 use super::{Screen, Step};
 
@@ -30,6 +31,7 @@ pub struct Chat {
 struct Say(Chat);
 
 #[derive(Component, Debug)]
+#[require(Talk)]
 struct ChatBox {
     left: f32,
 }
