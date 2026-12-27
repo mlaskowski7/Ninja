@@ -122,7 +122,7 @@ fn show_results(
         if chapter.next().is_some() {
             "Space or click for the next chapter"
         } else {
-            "To be continued..."
+            "The End. Thank you for playing!"
         }
     );
     commands.spawn((

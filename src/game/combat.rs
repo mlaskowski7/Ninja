@@ -174,6 +174,13 @@ pub fn serve_foes(
         let Ok((mut foe, mut body, transform)) = crowd.get_mut(serving.foe) else {
             continue;
         };
+        if foe.blocks(serving.portion) {
+            bursts.write(Burst::Dust(
+                transform.translation.truncate() + Vec2::Y * 50.0,
+            ));
+            sounds.write(Sound::Return);
+            continue;
+        }
         foe.feed(serving.portion);
         if !foe.is_steadfast() {
             body.velocity = serving.push;

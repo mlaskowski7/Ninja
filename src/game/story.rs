@@ -3,6 +3,7 @@ use bevy::prelude::*;
 use super::camera::Gaze;
 use super::cast::{
     Speaker, script, spawn_fed_villager, spawn_ninja_figure, spawn_ninja_shadow, spawn_portrait,
+    spawn_shogun,
 };
 use super::chapter::Chapter;
 use super::controls::Controls;
@@ -147,9 +148,30 @@ fn set_stage(commands: &mut Commands, gallery: &Gallery, center: Vec2, scene: Sc
             DespawnOnExit(Screen::Story),
         ));
     }
+    if scene.light == Light::Home {
+        hang_village(commands, gallery, center);
+    }
     for prop in scene.props {
         let at = center + vec2(prop.x, STAGE_FLOOR);
         spawn_actor(commands, gallery, *prop, at);
+    }
+}
+
+fn hang_village(commands: &mut Commands, gallery: &Gallery, center: Vec2) {
+    let village = gallery.scenery(Chapter::BambooRoad);
+    let layers = [
+        &village.sky,
+        &village.mountains,
+        &village.hills,
+        &village.grove,
+    ];
+    for (index, picture) in layers.into_iter().enumerate() {
+        commands.spawn((
+            Card,
+            picture.sprite(),
+            Transform::from_translation(center.extend(STAGE_DEPTH - 5.0 + index as f32)),
+            DespawnOnExit(Screen::Story),
+        ));
     }
 }
 
@@ -182,6 +204,7 @@ fn spawn_actor(commands: &mut Commands, gallery: &Gallery, prop: Prop, at: Vec2)
             Actor::Suzu => spawn_ninja_figure(figure, &gallery.suzu),
             Actor::Thief => spawn_ninja_shadow(figure, &gallery.suzu),
             Actor::Fed(villager) => spawn_fed_villager(figure, gallery, villager),
+            Actor::Shogun(face) => spawn_shogun(figure, gallery, face, 0.0, 1.0),
             Actor::BigGramps => spawn_fed_villager(figure, gallery, Villager::BigGramps),
         });
 }

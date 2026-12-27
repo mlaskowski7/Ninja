@@ -4,7 +4,7 @@ use super::body::{Body, Solids};
 use super::combat::{Serve, slash_area};
 use super::effects::{Burst, HitStop};
 use super::foe::Foe;
-use super::gallery::Gallery;
+use super::gallery::Picture;
 use super::hero::{Action, Hero};
 use super::pickups::Hazard;
 use super::projectiles::hits_wall;
@@ -12,8 +12,9 @@ use super::sound::Sound;
 use super::whispers::Whisper;
 use super::{Screen, Step};
 
-const SPEED: f32 = 430.0;
+pub const LOB_WEIGHT: f32 = 900.0;
 const RETURN_SPEED: f32 = 900.0;
+const RETURN_REACH: f32 = 900.0;
 const FLIGHT_SECONDS: f32 = 2.6;
 const SIZE: Vec2 = vec2(36.0, 34.0);
 const RETURNED_PORTION: u8 = 2;
@@ -22,6 +23,7 @@ const SLASH_WINDOW: f32 = 0.2;
 #[derive(Component, Debug)]
 pub struct Parcel {
     velocity: Vec2,
+    weight: f32,
     left: f32,
     is_returned: bool,
 }
@@ -36,16 +38,21 @@ pub fn plugin(app: &mut App) {
     );
 }
 
-pub fn throw(commands: &mut Commands, gallery: &Gallery, from: Vec2, target: Vec2) {
-    let aim = (target - from).normalize_or(Vec2::NEG_X);
+pub fn lob(from: Vec2, target: Vec2, airtime: f32) -> Vec2 {
+    let across = (target - from) / airtime;
+    across + Vec2::Y * LOB_WEIGHT * airtime / 2.0
+}
+
+pub fn throw(commands: &mut Commands, picture: &Picture, from: Vec2, velocity: Vec2, weight: f32) {
     commands.spawn((
         Parcel {
-            velocity: aim * SPEED,
+            velocity,
+            weight,
             left: FLIGHT_SECONDS,
             is_returned: false,
         },
         Hazard { size: SIZE },
-        gallery.town.parcel.sprite(),
+        picture.sprite(),
         Transform::from_translation(from.extend(12.0)),
         DespawnOnExit(Screen::Playing),
     ));
@@ -60,6 +67,7 @@ fn fly(
 ) {
     for (entity, mut parcel, mut transform) in &mut parcels {
         parcel.left -= time.delta_secs();
+        parcel.velocity.y -= parcel.weight * time.delta_secs();
         transform.translation += (parcel.velocity * time.delta_secs()).extend(0.0);
         transform.rotate_z(-parcel.velocity.x.signum() * 7.0 * time.delta_secs());
         let spot = transform.translation.truncate();
@@ -74,6 +82,7 @@ fn return_to_sender(
     mut commands: Commands,
     player: Single<(&Hero, &Transform)>,
     mut parcels: Query<(Entity, &mut Parcel, &Transform)>,
+    crowd: Query<(&Foe, &Body, &Transform)>,
     mut stop: ResMut<HitStop>,
     mut bursts: MessageWriter<Burst>,
     mut sounds: MessageWriter<Sound>,
@@ -93,7 +102,9 @@ fn return_to_sender(
             continue;
         }
         parcel.is_returned = true;
-        parcel.velocity = -parcel.velocity.normalize() * RETURN_SPEED;
+        let way_back = nearest_foe(spot, &crowd).map_or(-parcel.velocity, |foe| foe - spot);
+        parcel.velocity = way_back.normalize_or(Vec2::X * hero.facing) * RETURN_SPEED;
+        parcel.weight = 0.0;
         parcel.left = FLIGHT_SECONDS;
         commands.entity(entity).remove::<Hazard>();
         stop.freeze(0.06);
@@ -105,6 +116,15 @@ fn return_to_sender(
             seconds: 0.9,
         });
     }
+}
+
+fn nearest_foe(spot: Vec2, crowd: &Query<(&Foe, &Body, &Transform)>) -> Option<Vec2> {
+    crowd
+        .iter()
+        .filter(|(foe, ..)| !foe.is_fed())
+        .map(|(_, body, place)| body.area(place.translation.truncate()).center())
+        .filter(|middle| middle.distance(spot) < RETURN_REACH)
+        .min_by(|one, other| one.distance(spot).total_cmp(&other.distance(spot)))
 }
 
 fn deliver(
@@ -129,5 +149,22 @@ fn deliver(
             });
             commands.entity(entity).despawn();
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn lobbed_parcel_lands_on_its_target() {
+        let (from, target) = (vec2(0.0, 300.0), vec2(-400.0, 40.0));
+        let mut velocity = lob(from, target, 1.0);
+        let mut spot = from;
+        for _ in 0..1000 {
+            velocity.y -= LOB_WEIGHT * 0.001;
+            spot += velocity * 0.001;
+        }
+        assert!(spot.distance(target) < 2.0);
     }
 }

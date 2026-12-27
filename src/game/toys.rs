@@ -2,7 +2,7 @@ use bevy::prelude::*;
 
 use super::body::Body;
 use super::effects::Burst;
-use super::gallery::Gallery;
+use super::gallery::{Gallery, Picture};
 use super::hero::Hero;
 use super::pickups::Hazard;
 use super::puppet::HeroPuppet;
@@ -16,7 +16,7 @@ const FIREWORK_CYCLE: f32 = 2.7;
 const QUIET_SECONDS: f32 = 1.9;
 const FIZZ_SECONDS: f32 = 0.6;
 const JET_SIZE: Vec2 = vec2(46.0, 210.0);
-const JET_RISE: f32 = 178.0;
+const JET_RISE: f32 = 146.0;
 const EARSHOT: f32 = 700.0;
 const SWING_REACH: f32 = 0.36;
 const SWING_PACE: f32 = 1.9;
@@ -82,9 +82,21 @@ fn bounce(
 }
 
 pub fn spawn_firework(commands: &mut Commands, gallery: &Gallery, at: Vec2) {
+    let art = &gallery.town;
+    spawn_geyser(commands, (&art.mortar, 30.0), &art.fountain, at);
+}
+
+pub fn spawn_steam_vent(commands: &mut Commands, gallery: &Gallery, at: Vec2) {
+    let art = &gallery.keep;
+    spawn_geyser(commands, (&art.vent, 12.0), &art.steam_jet, at);
+}
+
+fn spawn_geyser(commands: &mut Commands, nozzle: (&Picture, f32), jet: &Picture, at: Vec2) {
+    let (picture, lift) = nozzle;
+    let rise = lift + JET_RISE;
     commands.spawn((
-        gallery.town.mortar.sprite(),
-        Transform::from_translation((at + Vec2::Y * 30.0).extend(3.6)),
+        picture.sprite(),
+        Transform::from_translation((at + Vec2::Y * lift).extend(3.6)),
         DespawnOnExit(Screen::Playing),
     ));
     commands.spawn((
@@ -93,8 +105,8 @@ pub fn spawn_firework(commands: &mut Commands, gallery: &Gallery, at: Vec2) {
             is_roaring: false,
         },
         Hazard { size: Vec2::ZERO },
-        gallery.town.fountain.sprite(),
-        Transform::from_translation((at + Vec2::Y * JET_RISE).extend(3.5)),
+        jet.sprite(),
+        Transform::from_translation((at + Vec2::Y * rise).extend(3.5)),
         Visibility::Hidden,
         DespawnOnExit(Screen::Playing),
     ));
@@ -113,7 +125,7 @@ fn launch_fireworks(
     let now = time.elapsed_secs();
     for (mut firework, mut hazard, mut transform, mut visibility) in &mut fireworks {
         let wait = firework.seconds_until_roar(now);
-        let muzzle = transform.translation.truncate() - Vec2::Y * (JET_RISE - 60.0);
+        let muzzle = transform.translation.truncate() - Vec2::Y * (JET_RISE - 30.0);
         let was_roaring = firework.is_roaring;
         firework.is_roaring = wait == 0.0;
         hazard.size = if firework.is_roaring {

@@ -28,6 +28,11 @@ pub enum Thing {
     Courier,
     Firework,
     SuzuFight,
+    Friend(&'static str),
+    Kettlebot,
+    SteamVent,
+    Belt { tiles: u8, speed: f32 },
+    ShogunFight,
     Finish,
 }
 

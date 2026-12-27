@@ -11,16 +11,18 @@ pub mod toys;
 
 mod arena;
 mod backdrop;
+mod belts;
 mod camera;
 mod cast;
 mod chapter_one;
+mod chapter_three;
 mod chapter_two;
 mod chat;
 mod combat;
-mod courier;
 mod effects;
 mod gramps;
 mod hud;
+mod kettle;
 mod keycaps;
 mod parcel;
 mod projectiles;
@@ -28,6 +30,7 @@ mod puppet;
 mod rig;
 mod scarf;
 mod script;
+mod shogun;
 mod sound;
 mod stage;
 mod stampede;
@@ -35,6 +38,7 @@ mod story;
 mod suzu;
 mod tea_break;
 mod text;
+mod thrower;
 mod title;
 mod whispers;
 
@@ -122,13 +126,18 @@ impl Plugin for GamePlugin {
             title::plugin,
         ))
         .add_plugins((
+            thrower::plugin,
+            kettle::plugin,
+            belts::plugin,
+            shogun::plugin,
+        ))
+        .add_plugins((
             story::plugin,
             chat::plugin,
             foe::plugin,
             arena::plugin,
             gramps::plugin,
             stampede::plugin,
-            courier::plugin,
             parcel::plugin,
             suzu::plugin,
             keycaps::plugin,

@@ -14,6 +14,7 @@ pub enum Speaker {
     Auntie,
     BigGramps,
     Suzu,
+    Shogun,
 }
 
 impl Speaker {
@@ -24,6 +25,7 @@ impl Speaker {
             Self::Auntie => "Auntie Miso",
             Self::BigGramps => "Big Gramps",
             Self::Suzu => "Suzu",
+            Self::Shogun => "Shogun Kurogane",
         }
     }
 }
@@ -45,6 +47,10 @@ pub fn spawn_portrait(
         Speaker::Suzu => spawn_ninja_head(card, &gallery.suzu, place),
         Speaker::Auntie => {
             card.spawn((gallery.scenic.auntie.sprite(), place));
+        }
+        Speaker::Shogun => {
+            card.spawn((place, Visibility::default()))
+                .with_children(|head| spawn_shogun(head, gallery, Face::Angry, -56.0, 0.27));
         }
         Speaker::BigGramps => {
             let face = &gallery.hungry(gramps).fed_head;
@@ -102,5 +108,37 @@ pub fn spawn_fed_villager(
     ] {
         let sprite = picture.sprite_shrunk(villager.magnification());
         figure.spawn((sprite, Transform::from_xyz(x, y, depth)));
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Face {
+    Angry,
+    Tired,
+    Happy,
+}
+
+pub fn spawn_shogun(
+    figure: &mut ChildSpawnerCommands,
+    gallery: &Gallery,
+    face: Face,
+    floor: f32,
+    size: f32,
+) {
+    let art = &gallery.keep;
+    let expression = match face {
+        Face::Angry => &art.shogun_angry,
+        Face::Tired => &art.shogun_tired,
+        Face::Happy => &art.shogun_happy,
+    };
+    for (picture, y, depth) in [
+        (&art.shogun_body, 159.0, 0.1),
+        (expression, 181.0, 0.2),
+        (&art.shogun_helmet, 349.0, 0.3),
+    ] {
+        figure.spawn((
+            picture.sprite(),
+            Transform::from_xyz(0.0, floor + y * size, depth).with_scale(vec3(size, size, 1.0)),
+        ));
     }
 }

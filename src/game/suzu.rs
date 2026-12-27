@@ -1,9 +1,8 @@
 use bevy::prelude::*;
 
-use super::arena::{ARENA_LEFT, ARENA_RIGHT, Boss, Fight};
+use super::arena::{ARENA_LEFT, ARENA_RIGHT, Boss, Fight, Temper};
 use super::body::{Body, Solids};
 use super::cast::Speaker;
-use super::chat::Chat;
 use super::combat::{Bump, slash_area};
 use super::effects::{Burst, Mote};
 use super::foe::{Foe, Grit};
@@ -27,10 +26,11 @@ const HIDE_SECONDS: f32 = 0.75;
 const RAISE_SECONDS: f32 = 0.42;
 const TIRED_SECONDS: f32 = 1.35;
 const ANGRY_TEMPO: f32 = 0.72;
+const PARCEL_SPEED: f32 = 430.0;
 const THROWS: usize = 3;
 const HIDING_HEIGHT: f32 = 1600.0;
 const BEHIND: f32 = 95.0;
-const OUTBURSTS: [(f32, &str); 2] = [
+const OUTBURSTS: &[(f32, &str)] = &[
     (0.66, "Stop following me!\nYou were supposed to stay safe!"),
     (
         0.33,
@@ -64,7 +64,6 @@ enum Cue {
 pub struct Suzu {
     ploy: Ploy,
     turn: usize,
-    outbursts: usize,
     facing: f32,
 }
 
@@ -75,7 +74,6 @@ impl Default for Suzu {
                 left: PATIENCE_SECONDS,
             },
             turn: 0,
-            outbursts: 0,
             facing: -1.0,
         }
     }
@@ -203,7 +201,7 @@ pub fn plugin(app: &mut App) {
         .add_systems(Update, (prowl, pose).chain().in_set(Step::Move))
         .add_systems(
             Update,
-            (strike.before(super::combat::serve_foes), burst_out).in_set(Step::Fight),
+            strike.before(super::combat::serve_foes).in_set(Step::Fight),
         );
 }
 
@@ -212,6 +210,7 @@ pub fn spawn(commands: &mut Commands, gallery: &Gallery, at: Vec2) {
         .spawn((
             Suzu::default(),
             Boss::new(at, "Suzu, fastest courier of the Express"),
+            Temper::new(Speaker::Suzu, OUTBURSTS),
             Foe::new(HEALTH, Grit::Steadfast),
             Body::new(40.0, 84.0),
             Transform::from_translation(at.extend(8.0)),
@@ -258,7 +257,8 @@ fn scheme(
         Some(Cue::Throw) => {
             let from = feet + vec2(suzu.facing * 30.0, 45.0);
             let chest = target.translation.truncate() + Vec2::Y * 40.0;
-            parcel::throw(&mut commands, &gallery, from, chest);
+            let velocity = (chest - from).normalize_or(Vec2::NEG_Y) * PARCEL_SPEED;
+            parcel::throw(&mut commands, &gallery.town.parcel, from, velocity, 0.0);
             sounds.write(Sound::Throw);
         }
         Some(Cue::Dash) => {
@@ -371,25 +371,6 @@ fn strike(
     if !slash_area(from, suzu.facing).intersect(target).is_empty() {
         bumps.write(Bump { from });
     }
-}
-
-fn burst_out(mut commands: Commands, boss: Single<(&mut Suzu, &Boss, &Foe)>) {
-    let (mut suzu, boss, foe) = boss.into_inner();
-    let Some((hunger, words)) = OUTBURSTS.get(suzu.outbursts) else {
-        return;
-    };
-    if boss.fight != Fight::On || foe.hunger() > *hunger {
-        return;
-    }
-    suzu.outbursts += 1;
-    commands.spawn((
-        Chat {
-            speaker: Speaker::Suzu,
-            words,
-        },
-        Transform::from_xyz(f32::MIN, 0.0, 0.0),
-        DespawnOnExit(Screen::Playing),
-    ));
 }
 
 #[cfg(test)]

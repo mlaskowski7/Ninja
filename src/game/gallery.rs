@@ -5,8 +5,8 @@ use bevy::render::render_resource::{Extent3d, TextureDimension, TextureFormat};
 
 use super::chapter::Chapter;
 use crate::art::{
-    Canvas, HungryArt, ItemArt, NinjaArt, Outfit, PIXELS_PER_UNIT, SceneryArt, ScenicArt, TownArt,
-    Villager,
+    Canvas, HungryArt, ItemArt, KeepArt, NinjaArt, Outfit, PIXELS_PER_UNIT, SceneryArt, ScenicArt,
+    TownArt, Villager,
 };
 
 #[derive(Debug, Clone)]
@@ -94,6 +94,10 @@ pictures!(ScenicPictures from ScenicArt {
     pot, chat_panel, auntie,
 });
 pictures!(TownPictures from TownArt { lamp, cat, chimney, laundry, parcel, mortar, fountain });
+pictures!(KeepPictures from KeepArt {
+    kettle, kettle_lid, kettle_foot, hot_rice, vent, steam_jet, gauge, gear, barrel, belt,
+    shogun_body, shogun_helmet, shogun_angry, shogun_tired, shogun_happy, gauntlet,
+});
 pictures!(SceneryPictures from SceneryArt { sky, mountains, hills, grove, foreground });
 
 #[derive(Resource, Debug)]
@@ -104,6 +108,8 @@ pub struct Gallery {
     pub items: ItemPictures,
     pub scenic: ScenicPictures,
     pub town: TownPictures,
+    pub keep: KeepPictures,
+    steam_keep: SceneryPictures,
     bamboo_road: SceneryPictures,
     lantern_night: SceneryPictures,
     hungry: HashMap<Villager, HungryPictures>,
@@ -118,6 +124,7 @@ impl Gallery {
         match chapter {
             Chapter::BambooRoad => &self.bamboo_road,
             Chapter::LanternNight => &self.lantern_night,
+            Chapter::SteamKeep => &self.steam_keep,
         }
     }
 }
@@ -140,6 +147,8 @@ impl FromWorld for Gallery {
             courier: NinjaPictures::develop(&NinjaArt::paint(Outfit::COURIER), &mut images),
             items: ItemPictures::develop(&ItemArt::paint(), &mut images),
             scenic: ScenicPictures::develop(&ScenicArt::paint(), &mut images),
+            keep: KeepPictures::develop(&KeepArt::paint(), &mut images),
+            steam_keep: SceneryPictures::develop(&SceneryArt::steam_keep(), &mut images),
             town: TownPictures::develop(&TownArt::paint(), &mut images),
             bamboo_road: SceneryPictures::develop(&SceneryArt::bamboo_road(), &mut images),
             lantern_night: SceneryPictures::develop(&SceneryArt::lantern_night(), &mut images),

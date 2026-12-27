@@ -12,7 +12,7 @@ Rust may only be on the path after `export PATH="/opt/homebrew/opt/rustup/bin:$P
 | Play | `cargo run --release` |
 | Check before committing | `cargo fmt --check && cargo clippy --all-targets -- -D warnings && cargo test` |
 | Render the art without starting the game | `cargo run --example art_sheet`, then open `target/art/*.png` |
-| Let a bot play the level, silent and off-screen | `cargo run --example playtest` (add `stampede`, `boss`, `tea`, `lanterns`, `fireworks` or `suzu` to start there; several can run at once), then open `target/playtest/*/` |
+| Let a bot play the level, silent and off-screen | `cargo run --example playtest` (add `stampede`, `boss`, `tea`, `lanterns`, `fireworks`, `suzu`, `keep`, `vents` or `shogun` to start there; several can run at once), then open `target/playtest/*/` |
 | Build the Mac app into `build/Ninja.app` | `tools/bundle_mac.sh` |
 | Check that the built app starts, silent and invisible | `build/Ninja.app/Contents/MacOS/ninja --hidden`, then stop it |
 | Rebuild music and sounds | `python3 tools/make_audio.py` (needs numpy) |

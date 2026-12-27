@@ -108,7 +108,7 @@ fn tint_scenery(
     let progress = (gaze.0.x / course.length().max(1.0)).clamp(0.0, 1.0);
     let light = match *chapter {
         Chapter::BambooRoad => daylight(progress),
-        Chapter::LanternNight => Vec3::ONE,
+        Chapter::LanternNight | Chapter::SteamKeep => Vec3::ONE,
     };
     let tint = Color::srgb(light.x, light.y, light.z);
     for mut sprite in &mut layers {
@@ -149,7 +149,7 @@ fn drift(
             ),
             0.8,
         ),
-        Chapter::LanternNight => (
+        Chapter::LanternNight | Chapter::SteamKeep => (
             &gallery.items.spark,
             -0.5,
             vec2(rng.random_range(-30.0..30.0), rng.random_range(40.0..80.0)),

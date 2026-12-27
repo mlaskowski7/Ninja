@@ -3,6 +3,7 @@ use bevy::prelude::*;
 use super::Step;
 
 const FLASH_SECONDS: f32 = 0.12;
+const GUARD_BREAKING_PORTION: u8 = 2;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Grit {
@@ -18,6 +19,7 @@ pub struct Foe {
     flash: f32,
     pub is_harmful: bool,
     pub is_reeling: bool,
+    pub is_guarded: bool,
 }
 
 impl Foe {
@@ -29,6 +31,7 @@ impl Foe {
             flash: 0.0,
             is_harmful: false,
             is_reeling: false,
+            is_guarded: false,
         }
     }
 
@@ -36,6 +39,10 @@ impl Foe {
         self.health = self.health.saturating_sub(portion);
         self.flash = FLASH_SECONDS;
         self.is_reeling = self.grit == Grit::Flinches;
+    }
+
+    pub fn blocks(&self, portion: u8) -> bool {
+        self.is_guarded && portion < GUARD_BREAKING_PORTION
     }
 
     pub fn is_fed(&self) -> bool {
@@ -80,6 +87,16 @@ mod tests {
         assert!(!foe.is_fed());
         foe.feed(2);
         assert!(foe.is_fed());
+    }
+
+    #[test]
+    fn guard_stops_slashes_but_not_returned_parcels() {
+        let mut foe = Foe::new(9, Grit::Steadfast);
+        foe.is_guarded = true;
+        assert!(foe.blocks(1));
+        assert!(!foe.blocks(2));
+        foe.is_guarded = false;
+        assert!(!foe.blocks(1));
     }
 
     #[test]

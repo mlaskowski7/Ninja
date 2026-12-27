@@ -4,7 +4,7 @@ use rand::{Rng, SeedableRng};
 
 use super::body::{Body, Solid, SolidKind, Solids};
 use super::chapter::Chapter;
-use super::chat::Chat;
+use super::chat::{Chat, Load};
 use super::course::{Course, Placement, Thing};
 use super::effects::Burst;
 use super::gallery::{Gallery, Picture};
@@ -14,8 +14,9 @@ use super::pickups::{
 };
 use super::puppet::{HeroPuppet, spawn_puppet};
 use super::text::label;
-use super::toys::{Drum, Pendulum, spawn_firework};
-use super::{Screen, Step, chat, courier, gramps, hungry, stampede, suzu};
+use super::thrower::Trade;
+use super::toys::{Drum, Pendulum, spawn_firework, spawn_steam_vent};
+use super::{Screen, Step, belts, chat, gramps, hungry, shogun, stampede, suzu, thrower};
 use crate::art::{TERRAIN_MARGIN, TerrainStyle, paint_terrain};
 
 const START: Vec2 = vec2(110.0, 4.0);
@@ -86,7 +87,7 @@ fn is_crowded(course: &Course, x: f32) -> bool {
 }
 
 fn decor(gallery: &Gallery, chapter: Chapter) -> [(&Picture, f32); 5] {
-    let (scenic, town) = (&gallery.scenic, &gallery.town);
+    let (scenic, town, keep) = (&gallery.scenic, &gallery.town, &gallery.keep);
     match chapter {
         Chapter::BambooRoad => [
             (&scenic.stone_lantern, 54.0),
@@ -101,6 +102,13 @@ fn decor(gallery: &Gallery, chapter: Chapter) -> [(&Picture, f32); 5] {
             (&town.chimney, 45.0),
             (&town.laundry, 90.0),
             (&town.lamp, 104.0),
+        ],
+        Chapter::SteamKeep => [
+            (&keep.gauge, 59.0),
+            (&keep.gear, 58.0),
+            (&keep.barrel, 41.0),
+            (&keep.gauge, 59.0),
+            (&keep.barrel, 41.0),
         ],
     }
 }
@@ -273,8 +281,13 @@ fn spawn_thing(commands: &mut Commands, gallery: &Gallery, Placement { thing, at
                 DespawnOnExit(Screen::Playing),
             ));
         }
-        Thing::Suzu(words) => chat::spawn_cameo(commands, gallery, at, words),
-        Thing::Courier => courier::spawn(commands, gallery, at),
+        Thing::Suzu(words) => chat::spawn_cameo(commands, gallery, at, Load::Pot, words),
+        Thing::Friend(words) => chat::spawn_cameo(commands, gallery, at, Load::Nothing, words),
+        Thing::Kettlebot => thrower::spawn(commands, gallery, Trade::Kettlebot, at),
+        Thing::SteamVent => spawn_steam_vent(commands, gallery, at),
+        Thing::Belt { tiles, speed } => belts::spawn(commands, gallery, at, tiles, speed),
+        Thing::ShogunFight => shogun::spawn(commands, gallery, at),
+        Thing::Courier => thrower::spawn(commands, gallery, Trade::Courier, at),
         Thing::Firework => spawn_firework(commands, gallery, at),
         Thing::SuzuFight => suzu::spawn(commands, gallery, at),
         Thing::Finish => {

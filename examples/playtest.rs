@@ -24,6 +24,7 @@ const TEA_SECONDS: f32 = 8.0;
 const RESULTS_SECONDS: f32 = 1.5;
 const PATIENCE_SECONDS: f32 = 75.0;
 const BOSS_SIGHT: f32 = 800.0;
+const GUARD_DISTANCE: f32 = 420.0;
 const BOSS_REACH: f32 = 330.0;
 
 #[derive(Resource)]
@@ -37,6 +38,9 @@ enum Scene {
     Lanterns,
     Fireworks,
     Suzu,
+    Keep,
+    Vents,
+    Shogun,
     TeaBreak,
 }
 
@@ -48,6 +52,9 @@ impl Scene {
             Some("lanterns") => Self::Lanterns,
             Some("fireworks") => Self::Fireworks,
             Some("suzu") => Self::Suzu,
+            Some("keep") => Self::Keep,
+            Some("vents") => Self::Vents,
+            Some("shogun") => Self::Shogun,
             Some("tea") => Self::TeaBreak,
             _ => Self::Level,
         }
@@ -61,6 +68,9 @@ impl Scene {
             Self::Lanterns => "target/playtest/lanterns",
             Self::Fireworks => "target/playtest/fireworks",
             Self::Suzu => "target/playtest/suzu",
+            Self::Keep => "target/playtest/keep",
+            Self::Vents => "target/playtest/vents",
+            Self::Shogun => "target/playtest/shogun",
             Self::TeaBreak => "target/playtest/tea",
         }
     }
@@ -68,13 +78,16 @@ impl Scene {
     fn chapter(self) -> Chapter {
         match self {
             Self::Lanterns | Self::Fireworks | Self::Suzu => Chapter::LanternNight,
-            _ => Chapter::BambooRoad,
+            Self::Keep | Self::Vents | Self::Shogun => Chapter::SteamKeep,
+            Self::Level | Self::Stampede | Self::Boss | Self::TeaBreak => Chapter::BambooRoad,
         }
     }
 
     fn landmark(self) -> Option<Thing> {
         match self {
-            Self::Level | Self::Lanterns | Self::TeaBreak => None,
+            Self::Level | Self::Lanterns | Self::Keep | Self::TeaBreak => None,
+            Self::Vents => Some(Thing::SteamVent),
+            Self::Shogun => Some(Thing::ShogunFight),
             Self::Fireworks => Some(Thing::Firework),
             Self::Suzu => Some(Thing::SuzuFight),
             Self::Stampede => Some(Thing::Stampede),
@@ -213,7 +226,9 @@ fn stop_at_scene_end(
         Scene::Stampede => Thing::BigGramps,
         Scene::Lanterns => Thing::Firework,
         Scene::Fireworks => Thing::SuzuFight,
-        Scene::Boss | Scene::Suzu | Scene::TeaBreak => return,
+        Scene::Keep => Thing::SteamVent,
+        Scene::Vents => Thing::ShogunFight,
+        Scene::Boss | Scene::Suzu | Scene::Shogun | Scene::TeaBreak => return,
     };
     let is_done =
         position_of(&course, end).is_some_and(|spot| player.translation.x > spot.x - 900.0);
@@ -295,6 +310,26 @@ fn play(
             let gap = wave.translation.truncate() - feet;
             gap.x.abs() < 120.0 && gap.y.abs() < 60.0
         });
+        if boss.is_guarded {
+            let fist = hazards
+                .iter()
+                .map(|(hazard, place)| (hazard.size.x, place.translation.truncate() - feet))
+                .find(|(width, gap)| *width > 100.0 && gap.x.abs() < 230.0);
+            let is_fist_above = fist.is_some_and(|(_, gap)| gap.y > 160.0);
+            let is_fist_overhead = hazards.iter().any(|(_, place)| {
+                let gap = place.translation.truncate() - feet;
+                gap.x.abs() < 150.0 && (180.0..380.0).contains(&gap.y)
+            });
+            controls.direction = if is_fist_overhead && offset.x < 480.0 {
+                -1.0
+            } else {
+                (offset.x - GUARD_DISTANCE).signum()
+            };
+            controls.jump = body.is_grounded && (fist.is_some() && !is_fist_above || is_wave_near)
+                || !body.is_grounded && fist.is_some() && body.velocity.y < 100.0;
+            controls.slash = is_parcel_near;
+            return;
+        }
         let is_open = !boss.is_harmful
             && hungry.is_none_or(|hungry| {
                 matches!(

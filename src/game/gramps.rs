@@ -216,7 +216,7 @@ fn stomp(
     transform.translation = feet.extend(transform.translation.z);
 }
 
-fn spawn_waves(commands: &mut Commands, gallery: &Gallery, feet: Vec2) {
+pub fn spawn_waves(commands: &mut Commands, gallery: &Gallery, feet: Vec2) {
     for direction in [-1.0, 1.0] {
         commands.spawn((
             Shockwave {

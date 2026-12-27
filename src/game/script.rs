@@ -1,11 +1,12 @@
-use super::cast::Speaker;
-use super::cast::Speaker::{Auntie, BigGramps, Hero, Narrator, Suzu};
+use super::cast::Speaker::{Auntie, BigGramps, Hero, Narrator, Shogun, Suzu};
+use super::cast::{Face, Speaker};
 use crate::art::Villager;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Light {
     Clear,
     Night,
+    Home,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -18,6 +19,7 @@ pub enum Actor {
     Auntie,
     Stand,
     BigGramps,
+    Shogun(Face),
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -258,3 +260,99 @@ pub const SISTERS_TRUTH: &[Line] = &[
     ),
     line(Hero, "Then we run. Together this time.", TOGETHER),
 ];
+
+const ALONE: Scene = Scene {
+    light: Light::Night,
+    props: &[prop(Actor::Shogun(Face::Angry), 0.0, 0.8)],
+};
+const SURRENDER: Scene = Scene {
+    light: Light::Clear,
+    props: &[
+        prop(Actor::Hero, -330.0, 1.8),
+        prop(Actor::Suzu, -160.0, 1.8),
+        prop(Actor::Shogun(Face::Tired), 230.0, 0.8),
+    ],
+};
+const LONG_TABLE: Scene = Scene {
+    light: Light::Home,
+    props: &[
+        prop(Actor::BigGramps, -440.0, 2.4),
+        prop(Actor::Fed(Villager::Granny), -290.0, 1.6),
+        prop(Actor::Hero, -170.0, 1.6),
+        prop(Actor::Pot, 0.0, 1.2),
+        prop(Actor::Suzu, 160.0, -1.6),
+        prop(Actor::Fed(Villager::Kid), 250.0, -1.4),
+        prop(Actor::Shogun(Face::Happy), 430.0, 0.65),
+    ],
+};
+
+pub const INTO_THE_KEEP: &[Line] = &[
+    line(
+        Narrator,
+        "The Steam Keep. A thousand pots on the boil,\nand not one guest.",
+        ALONE,
+    ),
+    line(
+        Suzu,
+        "He cooks all night and eats alone.\nThe kettles do whatever he shouts.",
+        TOGETHER,
+    ),
+    line(Hero, "And you worked here?", TOGETHER),
+    line(Suzu, "The shoes were very shiny.", TOGETHER),
+    line(Hero, "Race you to the kitchen?", TOGETHER),
+    line(
+        Suzu,
+        "Fine. But this time\nI will wait for you at the end.",
+        TOGETHER,
+    ),
+];
+
+pub const SUPPER: &[Line] = &[
+    line(
+        Shogun,
+        "Take it, then. I had a whole spoonful.\nI tasted nothing. I never taste anything.",
+        SURRENDER,
+    ),
+    line(Hero, "Who did you eat it with?", SURRENDER),
+    line(Shogun, "With?", SURRENDER),
+    line(Suzu, "Oh no. Nobody ever told him.", SURRENDER),
+    line(
+        Hero,
+        "Soup tastes of whoever is sitting next to you.\nGet your helmet. You are coming with us.",
+        SURRENDER,
+    ),
+    line(
+        Narrator,
+        "So that morning the village of Nabe put out\na very, very long table.",
+        LONG_TABLE,
+    ),
+    line(BigGramps, "First in the queue. Again.", LONG_TABLE),
+    line(
+        Shogun,
+        "It tastes of ginger. And smoke. And... noise?\nIT TASTES OF NOISE!",
+        LONG_TABLE,
+    ),
+    line(
+        Auntie,
+        "That means he likes it.\n{hero}! Seconds for the big one!",
+        LONG_TABLE,
+    ),
+    line(
+        Narrator,
+        "The dead said thank you and went back to bed.\nSuzu kept her job, and swapped the shoes.",
+        LONG_TABLE,
+    ),
+    line(
+        Narrator,
+        "And every summer two ninjas race across the rooftops.\nWhoever wins, waits at the end.",
+        CHILDHOOD_AGAIN,
+    ),
+];
+
+const CHILDHOOD_AGAIN: Scene = Scene {
+    light: Light::Home,
+    props: &[
+        prop(Actor::Hero, -170.0, 2.2),
+        prop(Actor::Suzu, 150.0, 2.2),
+    ],
+};

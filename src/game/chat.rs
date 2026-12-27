@@ -26,6 +26,9 @@ pub struct Chat {
     pub words: &'static str,
 }
 
+#[derive(Message, Debug, Clone, Copy)]
+struct Say(Chat);
+
 #[derive(Component, Debug)]
 struct ChatBox {
     left: f32,
@@ -40,11 +43,29 @@ pub struct Cameo {
 }
 
 pub fn plugin(app: &mut App) {
-    app.add_systems(Update, (overhear, act_cameo).in_set(Step::Fight))
+    app.add_message::<Say>()
+        .add_systems(
+            Update,
+            ((overhear, act_cameo), open_box)
+                .chain()
+                .in_set(Step::Fight),
+        )
         .add_systems(Update, hang_box.in_set(Step::Show));
 }
 
-pub fn spawn_cameo(commands: &mut Commands, gallery: &Gallery, at: Vec2, words: &'static str) {
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Load {
+    Pot,
+    Nothing,
+}
+
+pub fn spawn_cameo(
+    commands: &mut Commands,
+    gallery: &Gallery,
+    at: Vec2,
+    load: Load,
+    words: &'static str,
+) {
     commands
         .spawn((
             Cameo {
@@ -59,45 +80,41 @@ pub fn spawn_cameo(commands: &mut Commands, gallery: &Gallery, at: Vec2, words: 
         ))
         .with_children(|figure| {
             spawn_ninja_figure(figure, &gallery.suzu);
-            figure.spawn((
-                gallery.scenic.pot.sprite_shrunk(2.6),
-                Transform::from_xyz(-26.0, 44.0, 0.05),
-            ));
+            if load == Load::Pot {
+                figure.spawn((
+                    gallery.scenic.pot.sprite_shrunk(2.6),
+                    Transform::from_xyz(-26.0, 44.0, 0.05),
+                ));
+            }
         });
 }
 
 fn overhear(
     mut commands: Commands,
-    gallery: Res<Gallery>,
     hero: Single<&Transform, With<Hero>>,
     chats: Query<(Entity, &Chat, &Transform)>,
-    open: Query<Entity, With<ChatBox>>,
-    mut sounds: MessageWriter<Sound>,
+    mut lines: MessageWriter<Say>,
 ) {
-    let mut latest: Option<(f32, Chat)> = None;
     for (entity, chat, place) in &chats {
-        let x = place.translation.x;
-        if hero.translation.x < x {
-            continue;
+        if hero.translation.x >= place.translation.x {
+            commands.entity(entity).despawn();
+            lines.write(Say(*chat));
         }
-        commands.entity(entity).despawn();
-        if latest.is_none_or(|(latest_x, _)| x > latest_x) {
-            latest = Some((x, *chat));
-        }
-    }
-    if let Some((_, chat)) = latest {
-        open_box(&mut commands, &gallery, chat, &open);
-        sounds.write(Sound::Confirm);
     }
 }
 
 fn open_box(
-    commands: &mut Commands,
-    gallery: &Gallery,
-    chat: Chat,
-    open: &Query<Entity, With<ChatBox>>,
+    mut commands: Commands,
+    gallery: Res<Gallery>,
+    mut lines: MessageReader<Say>,
+    open: Query<Entity, With<ChatBox>>,
+    mut sounds: MessageWriter<Sound>,
 ) {
-    for entity in open {
+    let Some(Say(chat)) = lines.read().last() else {
+        return;
+    };
+    sounds.write(Sound::Confirm);
+    for entity in &open {
         commands.entity(entity).despawn();
     }
     let seconds = BASE_SECONDS + chat.words.len() as f32 * SECONDS_PER_LETTER;
@@ -111,7 +128,7 @@ fn open_box(
         .with_children(|card| {
             spawn_portrait(
                 card,
-                gallery,
+                &gallery,
                 chat.speaker,
                 Transform::from_xyz(-262.0, 0.0, 1.0),
             );
@@ -149,10 +166,9 @@ fn hang_box(
 fn act_cameo(
     mut commands: Commands,
     time: Res<Time>,
-    gallery: Res<Gallery>,
     hero: Single<&Transform, With<Hero>>,
     mut cameos: Query<(Entity, &mut Cameo, &mut Transform), Without<Hero>>,
-    open: Query<Entity, With<ChatBox>>,
+    mut lines: MessageWriter<Say>,
     mut bursts: MessageWriter<Burst>,
     mut sounds: MessageWriter<Sound>,
 ) {
@@ -161,11 +177,10 @@ fn act_cameo(
         let distance = transform.translation.x - hero.translation.x;
         if !cameo.has_spoken && distance < CAMEO_DISTANCE {
             cameo.has_spoken = true;
-            let chat = Chat {
+            lines.write(Say(Chat {
                 speaker: Speaker::Suzu,
                 words: cameo.words,
-            };
-            open_box(&mut commands, &gallery, chat, &open);
+            }));
         }
         if !cameo.has_spoken {
             continue;

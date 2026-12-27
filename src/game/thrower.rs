@@ -9,10 +9,11 @@ use super::puppet::{Puppet, spawn_puppet};
 use super::rig::Rig;
 use super::sound::Sound;
 use super::whispers::Whisper;
-use super::{Screen, Step, parcel};
+use super::{Screen, Step, kettle, parcel};
 
 const SIGHT: Vec2 = vec2(620.0, 260.0);
-const HEALTH: u8 = 2;
+const PARCEL_SPEED: f32 = 430.0;
+const SPIT_AIRTIME: f32 = 0.95;
 const REST_SECONDS: f32 = 1.3;
 const AIM_SECONDS: f32 = 0.55;
 const FOLLOW_THROUGH_SECONDS: f32 = 0.25;
@@ -20,6 +21,20 @@ const STAGGER_SECONDS: f32 = 0.35;
 const GOODBYE_SECONDS: f32 = 1.0;
 const GRAVITY: f32 = 2200.0;
 const FRICTION: f32 = 7.0;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Trade {
+    Courier,
+    Kettlebot,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Mien {
+    Calm,
+    Aiming,
+    Thrown,
+    Dazed,
+}
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 enum Duty {
@@ -37,21 +52,30 @@ enum Cue {
 }
 
 #[derive(Component, Debug)]
-pub struct Courier {
+pub struct Thrower {
+    trade: Trade,
     duty: Duty,
-    facing: f32,
+    pub facing: f32,
 }
 
-impl Default for Courier {
-    fn default() -> Self {
+impl Thrower {
+    fn new(trade: Trade) -> Self {
         Self {
+            trade,
             duty: Duty::Rest { left: 0.3 },
             facing: -1.0,
         }
     }
-}
 
-impl Courier {
+    pub fn mien(&self) -> Mien {
+        match self.duty {
+            Duty::Rest { .. } => Mien::Calm,
+            Duty::Aim { .. } => Mien::Aiming,
+            Duty::FollowThrough { .. } => Mien::Thrown,
+            Duty::Stagger { .. } | Duty::Quit { .. } => Mien::Dazed,
+        }
+    }
+
     fn work(&mut self, to_hero: Vec2, seconds: f32) -> Option<Cue> {
         let is_hero_in_sight = to_hero.x.abs() < SIGHT.x && to_hero.y.abs() < SIGHT.y;
         let (duty, cue) = match self.duty {
@@ -78,14 +102,30 @@ impl Courier {
     }
 
     fn pose(&self) -> Action {
-        match self.duty {
-            Duty::Rest { .. } => Action::Free,
-            Duty::Aim { .. } => Action::Slashing {
+        match self.mien() {
+            Mien::Calm => Action::Free,
+            Mien::Aiming => Action::Slashing {
                 elapsed: 0.0,
                 swing: 0,
             },
-            Duty::FollowThrough { .. } => Action::Throwing { elapsed: 0.0 },
-            Duty::Stagger { .. } | Duty::Quit { .. } => Action::Hurt { elapsed: 0.0 },
+            Mien::Thrown => Action::Throwing { elapsed: 0.0 },
+            Mien::Dazed => Action::Hurt { elapsed: 0.0 },
+        }
+    }
+}
+
+impl Trade {
+    fn health(self) -> u8 {
+        match self {
+            Self::Courier => 2,
+            Self::Kettlebot => 3,
+        }
+    }
+
+    fn goodbye(self) -> &'static str {
+        match self {
+            Self::Courier => "Yum. I quit!",
+            Self::Kettlebot => "Phew. Tea time!",
         }
     }
 }
@@ -121,18 +161,21 @@ pub fn plugin(app: &mut App) {
         );
 }
 
-pub fn spawn(commands: &mut Commands, gallery: &Gallery, at: Vec2) {
+pub fn spawn(commands: &mut Commands, gallery: &Gallery, trade: Trade, at: Vec2) {
     commands
         .spawn((
-            Courier::default(),
-            Foe::new(HEALTH, Grit::Flinches),
+            Thrower::new(trade),
+            Foe::new(trade.health(), Grit::Flinches),
             Body::new(36.0, 82.0),
             Transform::from_translation(at.extend(7.0)),
             Visibility::default(),
             DespawnOnExit(Screen::Playing),
         ))
-        .with_children(|parent| {
-            spawn_puppet(parent, &gallery.courier, &gallery.town.parcel);
+        .with_children(|parent| match trade {
+            Trade::Courier => {
+                spawn_puppet(parent, &gallery.courier, &gallery.town.parcel);
+            }
+            Trade::Kettlebot => kettle::spawn_rig(parent, gallery),
         });
 }
 
@@ -141,18 +184,17 @@ fn work(
     time: Res<Time>,
     gallery: Res<Gallery>,
     hero: Single<&Transform, With<Hero>>,
-    mut couriers: Query<(Entity, &mut Courier, &Transform), Without<Hero>>,
+    mut throwers: Query<(Entity, &mut Thrower, &Transform), Without<Hero>>,
     mut bursts: MessageWriter<Burst>,
     mut sounds: MessageWriter<Sound>,
 ) {
     let target = hero.translation.truncate() + Vec2::Y * 40.0;
-    for (entity, mut courier, transform) in &mut couriers {
+    for (entity, mut thrower, transform) in &mut throwers {
         let feet = transform.translation.truncate();
         let to_hero = hero.translation.truncate() - feet;
-        match courier.work(to_hero, time.delta_secs()) {
+        match thrower.work(to_hero, time.delta_secs()) {
             Some(Cue::Throw) => {
-                let from = feet + vec2(courier.facing * 30.0, 48.0);
-                parcel::throw(&mut commands, &gallery, from, target);
+                hurl(&mut commands, &gallery, &thrower, feet, target);
                 sounds.write(Sound::Throw);
             }
             Some(Cue::Vanish) => {
@@ -164,44 +206,60 @@ fn work(
     }
 }
 
+fn hurl(commands: &mut Commands, gallery: &Gallery, thrower: &Thrower, feet: Vec2, target: Vec2) {
+    match thrower.trade {
+        Trade::Courier => {
+            let from = feet + vec2(thrower.facing * 30.0, 48.0);
+            let velocity = (target - from).normalize_or(Vec2::NEG_X) * PARCEL_SPEED;
+            parcel::throw(commands, &gallery.town.parcel, from, velocity, 0.0);
+        }
+        Trade::Kettlebot => {
+            let from = feet + vec2(thrower.facing * 56.0, 74.0);
+            let velocity = parcel::lob(from, target, SPIT_AIRTIME);
+            let weight = parcel::LOB_WEIGHT;
+            parcel::throw(commands, &gallery.keep.hot_rice, from, velocity, weight);
+        }
+    }
+}
+
 fn tumble(
     time: Res<Time>,
     solids: Res<Solids>,
-    mut couriers: Query<(&Courier, &mut Body, &mut Transform, &Children)>,
+    mut throwers: Query<(&Thrower, &mut Body, &mut Transform, &Children)>,
     mut puppets: Query<(&mut Puppet, &mut Rig)>,
 ) {
     let seconds = time.delta_secs().min(1.0 / 30.0);
-    for (courier, mut body, mut transform, children) in &mut couriers {
+    for (thrower, mut body, mut transform, children) in &mut throwers {
         body.velocity.y -= GRAVITY * seconds;
         body.velocity.x -= body.velocity.x * (FRICTION * seconds).min(1.0);
         let feet = body.advance(transform.translation.truncate(), &solids.0, seconds);
         transform.translation = feet.extend(transform.translation.z);
         for child in children {
             if let Ok((mut puppet, mut rig)) = puppets.get_mut(*child) {
-                puppet.action = courier.pose();
+                puppet.action = thrower.pose();
                 puppet.is_grounded = body.is_grounded;
-                rig.facing = courier.facing;
+                rig.facing = thrower.facing;
             }
         }
     }
 }
 
 fn react(
-    mut couriers: Query<(&mut Courier, &mut Foe, &Transform)>,
+    mut throwers: Query<(&mut Thrower, &mut Foe, &Transform)>,
     mut whispers: MessageWriter<Whisper>,
 ) {
-    for (mut courier, mut foe, transform) in &mut couriers {
-        if foe.is_fed() && !matches!(courier.duty, Duty::Quit { .. }) {
-            courier.duty = Duty::Quit {
+    for (mut thrower, mut foe, transform) in &mut throwers {
+        if foe.is_fed() && !matches!(thrower.duty, Duty::Quit { .. }) {
+            thrower.duty = Duty::Quit {
                 left: GOODBYE_SECONDS,
             };
             whispers.write(Whisper {
-                words: "Yum. I quit!",
+                words: thrower.trade.goodbye(),
                 at: transform.translation.truncate() + Vec2::Y * 120.0,
                 seconds: 1.3,
             });
         } else if foe.is_reeling && !foe.is_fed() {
-            courier.duty = Duty::Stagger {
+            thrower.duty = Duty::Stagger {
                 left: STAGGER_SECONDS,
             };
         }
@@ -217,7 +275,7 @@ mod tests {
 
     #[test]
     fn courier_raises_the_parcel_before_throwing_it() {
-        let mut courier = Courier::default();
+        let mut courier = Thrower::new(Trade::Courier);
         let mut aimed_for = 0.0;
         for _ in 0..600 {
             if courier.work(vec2(-300.0, 0.0), FRAME) == Some(Cue::Throw) {
@@ -233,7 +291,7 @@ mod tests {
 
     #[test]
     fn courier_ignores_a_hero_far_away() {
-        let mut courier = Courier::default();
+        let mut courier = Thrower::new(Trade::Courier);
         for _ in 0..600 {
             assert_eq!(courier.work(vec2(-900.0, 0.0), FRAME), None);
         }

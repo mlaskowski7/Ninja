@@ -3,6 +3,8 @@ use bevy::sprite::Anchor;
 
 use super::body::{Body, Solid, SolidKind, Solids};
 use super::camera::Gaze;
+use super::cast::Speaker;
+use super::chat::Chat;
 use super::effects::{Burst, HitStop, Shake};
 use super::foe::Foe;
 use super::hero::Hero;
@@ -32,6 +34,23 @@ pub struct Boss {
     pub home: Vec2,
     pub title: &'static str,
     pub fight: Fight,
+}
+
+#[derive(Component, Debug)]
+pub struct Temper {
+    speaker: Speaker,
+    outbursts: &'static [(f32, &'static str)],
+    next: usize,
+}
+
+impl Temper {
+    pub fn new(speaker: Speaker, outbursts: &'static [(f32, &'static str)]) -> Self {
+        Self {
+            speaker,
+            outbursts,
+            next: 0,
+        }
+    }
 }
 
 #[derive(Component, Debug)]
@@ -81,7 +100,7 @@ pub fn plugin(app: &mut App) {
     )
     .add_systems(
         Update,
-        (win, start_over)
+        (burst_out, win, start_over)
             .chain()
             .after(super::combat::serve_foes)
             .in_set(Step::Fight),
@@ -105,6 +124,28 @@ fn begin(
     spawn_bar(&mut commands, boss.title);
     sounds.write(Sound::Alert);
     tunes.write(Tune::Boss);
+}
+
+fn burst_out(mut commands: Commands, boss: Single<(&Boss, &Foe, &mut Temper)>) {
+    let (boss, foe, mut temper) = boss.into_inner();
+    if boss.fight == Fight::Waiting {
+        temper.next = 0;
+    }
+    let Some((hunger, words)) = temper.outbursts.get(temper.next) else {
+        return;
+    };
+    if boss.fight != Fight::On || foe.hunger() > *hunger {
+        return;
+    }
+    temper.next += 1;
+    commands.spawn((
+        Chat {
+            speaker: temper.speaker,
+            words,
+        },
+        Transform::from_xyz(f32::MIN, 0.0, 0.0),
+        DespawnOnExit(Screen::Playing),
+    ));
 }
 
 fn win(

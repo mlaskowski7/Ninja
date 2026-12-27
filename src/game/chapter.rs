@@ -2,7 +2,7 @@ use bevy::prelude::*;
 
 use super::course::Course;
 use super::script::{self, Line};
-use super::{chapter_one, chapter_two};
+use super::{chapter_one, chapter_three, chapter_two};
 use crate::art::TerrainStyle;
 
 #[derive(Resource, Debug, Default, Clone, Copy, PartialEq, Eq, Hash)]
@@ -10,15 +10,17 @@ pub enum Chapter {
     #[default]
     BambooRoad,
     LanternNight,
+    SteamKeep,
 }
 
 impl Chapter {
-    pub const ALL: [Self; 2] = [Self::BambooRoad, Self::LanternNight];
+    pub const ALL: [Self; 3] = [Self::BambooRoad, Self::LanternNight, Self::SteamKeep];
 
     pub fn title(self) -> &'static str {
         match self {
             Self::BambooRoad => "1. Bamboo Road",
             Self::LanternNight => "2. Lantern Night",
+            Self::SteamKeep => "3. Steam Keep",
         }
     }
 
@@ -26,6 +28,7 @@ impl Chapter {
         match self {
             Self::BambooRoad => chapter_one::bamboo_road(),
             Self::LanternNight => chapter_two::lantern_night(),
+            Self::SteamKeep => chapter_three::steam_keep(),
         }
     }
 
@@ -33,6 +36,7 @@ impl Chapter {
         match self {
             Self::BambooRoad => script::PROLOGUE,
             Self::LanternNight => script::INTO_TOWN,
+            Self::SteamKeep => script::INTO_THE_KEEP,
         }
     }
 
@@ -40,6 +44,7 @@ impl Chapter {
         match self {
             Self::BambooRoad => script::EPILOGUE,
             Self::LanternNight => script::SISTERS_TRUTH,
+            Self::SteamKeep => script::SUPPER,
         }
     }
 
@@ -47,6 +52,7 @@ impl Chapter {
         match self {
             Self::BambooRoad => "music_forest",
             Self::LanternNight => "music_rooftops",
+            Self::SteamKeep => "music_keep",
         }
     }
 
@@ -57,6 +63,8 @@ impl Chapter {
             Self::BambooRoad => TerrainStyle::PURPLE_DUSK,
             Self::LanternNight if progress < 0.5 => TerrainStyle::LANTERN_ROOFS,
             Self::LanternNight => TerrainStyle::FESTIVAL_ROOFS,
+            Self::SteamKeep if progress < 0.6 => TerrainStyle::KITCHEN_IRON,
+            Self::SteamKeep => TerrainStyle::THRONE_IRON,
         }
     }
 
@@ -105,6 +113,9 @@ mod tests {
                         | Thing::Courier
                         | Thing::SuzuFight
                         | Thing::Firework
+                        | Thing::SteamVent
+                        | Thing::Kettlebot
+                        | Thing::ShogunFight
                         | Thing::NoodleStand
                         | Thing::Sawhorse
                         | Thing::Finish
