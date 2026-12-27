@@ -34,7 +34,8 @@ was so happy about, and because nobody had ever invited him to dinner. The
 ending is a very long table with the village, the dead, the Express and one
 enormous rice cooker sitting at it.
 
-**Endless Delivery** is a score run in the spirit of the original game.
+**Endless Run** is a score run in the spirit of the original game: the road never ends,
+the hungry crowd is always behind, and new dangers join every second section.
 
 ## Look
 

@@ -6,6 +6,7 @@ use super::effects::{Burst, Shake};
 use super::gallery::Gallery;
 use super::hero::Hero;
 use super::hungry::{self, Hungry, Mood};
+use super::pickups::Journey;
 use super::sound::{Sound, Tune};
 use super::stage::Rewind;
 use super::{Screen, Step};
@@ -14,6 +15,8 @@ use crate::art::Villager;
 pub const LENGTH: f32 = 2850.0;
 const HEAD_START: f32 = 1050.0;
 const RUN_SPEED: f32 = 300.0;
+const TOP_SPEED: f32 = 335.0;
+const PACE_PER_STEP: f32 = 0.001;
 const CATCH_UP_SPEED: f32 = 440.0;
 const CATCH_UP_GAP: f32 = 460.0;
 const RETREAT_SPEED: f32 = 420.0;
@@ -37,6 +40,7 @@ enum Phase {
 #[derive(Component, Debug)]
 struct Stampede {
     start: f32,
+    length: f32,
     front: f32,
     phase: Phase,
     rumble: f32,
@@ -49,9 +53,10 @@ struct Runner {
 }
 
 impl Stampede {
-    fn at(start: f32) -> Self {
+    fn at(start: f32, length: f32) -> Self {
         Self {
             start,
+            length,
             front: start - HEAD_START,
             phase: Phase::Lurking,
             rumble: 0.0,
@@ -59,7 +64,7 @@ impl Stampede {
     }
 
     fn advance(&mut self, hero_x: f32, seconds: f32) {
-        let finish = self.start + LENGTH;
+        let finish = self.start + self.length;
         self.phase = match self.phase {
             Phase::Lurking if hero_x > self.start => Phase::Running,
             Phase::Running if self.front >= finish => Phase::Sniffing {
@@ -83,10 +88,15 @@ impl Stampede {
         }
     }
 
+    fn pace(&self) -> f32 {
+        let travelled = (self.front - self.start).max(0.0);
+        (RUN_SPEED + travelled * PACE_PER_STEP).min(TOP_SPEED)
+    }
+
     fn speed(&self, hero_x: f32) -> f32 {
         match self.phase {
             Phase::Running if hero_x - self.front > CATCH_UP_GAP => CATCH_UP_SPEED,
-            Phase::Running => RUN_SPEED,
+            Phase::Running => self.pace(),
             Phase::Retreating { .. } => -RETREAT_SPEED,
             Phase::Lurking | Phase::Sniffing { .. } | Phase::Gone => 0.0,
         }
@@ -98,8 +108,8 @@ pub fn plugin(app: &mut App) {
         .add_systems(Update, (trample, start_over).in_set(Step::Fight));
 }
 
-pub fn spawn(commands: &mut Commands, gallery: &Gallery, at: Vec2) {
-    let stampede = Stampede::at(at.x);
+pub fn spawn(commands: &mut Commands, gallery: &Gallery, at: Vec2, length: f32) {
+    let stampede = Stampede::at(at.x, length);
     for index in 0..RUNNERS {
         let villager = [Villager::Kid, Villager::Grandpa, Villager::Granny][index % 3];
         let behind = index as f32 * RUNNER_SPACING;
@@ -231,13 +241,18 @@ fn trample(
 
 fn start_over(
     mut rewinds: MessageReader<Rewind>,
+    journey: Res<Journey>,
     mut stampede: Single<&mut Stampede>,
     mut tunes: MessageWriter<Tune>,
 ) {
     if rewinds.read().count() == 0 || stampede.phase != Phase::Running {
         return;
     }
-    **stampede = Stampede::at(stampede.start);
+    if stampede.length.is_infinite() {
+        stampede.front = journey.checkpoint.x - HEAD_START;
+        return;
+    }
+    **stampede = Stampede::at(stampede.start, stampede.length);
     tunes.write(Tune::Level);
 }
 
@@ -249,7 +264,7 @@ mod tests {
 
     #[test]
     fn stampede_waits_for_hero() {
-        let mut stampede = Stampede::at(1000.0);
+        let mut stampede = Stampede::at(1000.0, LENGTH);
         stampede.advance(900.0, FRAME);
         assert_eq!(stampede.phase, Phase::Lurking);
         stampede.advance(1001.0, FRAME);
@@ -258,11 +273,21 @@ mod tests {
 
     #[test]
     fn stampede_gives_up_at_the_free_samples() {
-        let mut stampede = Stampede::at(0.0);
+        let mut stampede = Stampede::at(0.0, LENGTH);
         for _ in 0..1800 {
             stampede.advance(LENGTH + 300.0, FRAME);
             assert!(stampede.front <= LENGTH);
         }
         assert_eq!(stampede.phase, Phase::Gone);
+    }
+
+    #[test]
+    fn endless_chase_never_outruns_the_hero() {
+        let mut stampede = Stampede::at(0.0, f32::INFINITY);
+        for frame in 0..20_000 {
+            stampede.advance(500.0 + frame as f32 * 345.0 * FRAME, FRAME);
+        }
+        assert_eq!(stampede.phase, Phase::Running);
+        assert!(stampede.pace() <= TOP_SPEED);
     }
 }

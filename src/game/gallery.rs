@@ -87,7 +87,7 @@ pictures!(NinjaPictures from NinjaArt {
 pictures!(HungryPictures from HungryArt { head, fed_head, jaw, body, hand, foot });
 pictures!(ItemPictures from ItemArt {
     chopsticks, fish_cake, onigiri, onigiri_eaten, noodle_stand, lantern_glow, sticky_bush,
-    sawhorse, log, slash, spark, steam, leaf, gate, sign, panel, shockwave,
+    sawhorse, log, slash, spark, steam, leaf, gate, sign, panel, card, shockwave,
 });
 pictures!(ScenicPictures from ScenicArt {
     stone_lantern, boulder, flowers, bunting, drum, cushion, teacup, small_key, wide_key,
@@ -122,7 +122,7 @@ impl Gallery {
 
     pub fn scenery(&self, chapter: Chapter) -> &SceneryPictures {
         match chapter {
-            Chapter::BambooRoad => &self.bamboo_road,
+            Chapter::BambooRoad | Chapter::EndlessDelivery => &self.bamboo_road,
             Chapter::LanternNight => &self.lantern_night,
             Chapter::SteamKeep => &self.steam_keep,
         }

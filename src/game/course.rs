@@ -22,6 +22,7 @@ pub enum Thing {
     Hungry(Villager),
     BigGramps,
     Stampede,
+    Chase,
     Sign(&'static str),
     Chat(Speaker, &'static str),
     Suzu(&'static str),
@@ -54,6 +55,29 @@ pub struct Course {
 impl Course {
     pub fn length(&self) -> f32 {
         self.length
+    }
+
+    pub fn floor(&self) -> f32 {
+        self.floor
+    }
+
+    pub fn split_off_after(&mut self, x: f32) -> Self {
+        let mut later = self.clone();
+        later.solids.retain(|solid| solid.area.min.x >= x);
+        later.placements.retain(|placement| placement.at.x >= x);
+        self.solids.retain(|solid| solid.area.min.x < x);
+        self.placements.retain(|placement| placement.at.x < x);
+        later
+    }
+
+    pub fn forget_before(&mut self, x: f32) {
+        self.solids.retain(|solid| solid.area.max.x > x);
+        self.placements.retain(|placement| placement.at.x > x);
+    }
+
+    pub fn join(&mut self, later: Self) {
+        self.solids.extend(later.solids);
+        self.placements.extend(later.placements);
     }
 
     pub fn ground(mut self, width: f32) -> Self {

@@ -12,6 +12,7 @@ use crate::art::{SCENERY_HEIGHT, SCENERY_WIDTH};
 const MORNING: Vec3 = Vec3::ONE;
 const AFTERNOON: Vec3 = vec3(1.0, 0.86, 0.62);
 const DUSK: Vec3 = vec3(0.74, 0.6, 0.92);
+const DAY_LENGTH: f32 = 4500.0;
 const DRIFT_EVERY_SECONDS: f32 = 0.45;
 
 const LAPS: std::ops::RangeInclusive<i32> = -1..=1;
@@ -105,9 +106,9 @@ fn tint_scenery(
     chapter: Res<Chapter>,
     mut layers: Query<&mut Sprite, With<Scenery>>,
 ) {
-    let progress = (gaze.0.x / course.length().max(1.0)).clamp(0.0, 1.0);
     let light = match *chapter {
-        Chapter::BambooRoad => daylight(progress),
+        Chapter::BambooRoad => daylight((gaze.0.x / course.length().max(1.0)).clamp(0.0, 1.0)),
+        Chapter::EndlessDelivery => daylight(0.5 - 0.5 * (gaze.0.x / DAY_LENGTH).cos()),
         Chapter::LanternNight | Chapter::SteamKeep => Vec3::ONE,
     };
     let tint = Color::srgb(light.x, light.y, light.z);
@@ -140,7 +141,7 @@ fn drift(
     let mut rng = rand::rng();
     let across = rng.random_range(-500.0..900.0);
     let (picture, rise, velocity, size) = match *chapter {
-        Chapter::BambooRoad => (
+        Chapter::BambooRoad | Chapter::EndlessDelivery => (
             &gallery.items.leaf,
             0.55,
             vec2(

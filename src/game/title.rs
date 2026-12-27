@@ -1,15 +1,14 @@
 use bevy::prelude::*;
 
-use super::camera::Gaze;
 use super::chapter::Chapter;
 use super::controls::{Controls, Deed};
 use super::gallery::Gallery;
 use super::keycaps::cursor_spot;
-use super::pickups::Journey;
+use super::save::Save;
 use super::sound::Sound;
 use super::story::Tale;
 use super::text::label;
-use super::{Screen, Step};
+use super::{Screen, Step, results};
 use crate::art::Villager;
 
 const CARD_DEPTH: f32 = 82.0;
@@ -29,7 +28,7 @@ struct Floating {
 
 pub fn plugin(app: &mut App) {
     app.add_systems(OnEnter(Screen::Title), show_title)
-        .add_systems(OnEnter(Screen::Delivered), show_results)
+        .add_systems(OnEnter(Screen::Delivered), results::show)
         .add_systems(
             Update,
             (
@@ -43,8 +42,8 @@ pub fn plugin(app: &mut App) {
         );
 }
 
-fn show_title(mut commands: Commands, gallery: Res<Gallery>) {
-    hang_boards(&mut commands, &gallery);
+fn show_title(mut commands: Commands, gallery: Res<Gallery>, save: Res<Save>) {
+    hang_boards(&mut commands, &gallery, &save);
     let scoped = DespawnOnExit(Screen::Title);
     for (index, letter) in ["N", "I", "N", "J", "A"].into_iter().enumerate() {
         let offset = index as f32 - 2.0;
@@ -106,32 +105,7 @@ fn show_title(mut commands: Commands, gallery: Res<Gallery>) {
     }
 }
 
-fn show_results(
-    mut commands: Commands,
-    chapter: Res<Chapter>,
-    journey: Res<Journey>,
-    gaze: Res<Gaze>,
-) {
-    let minutes = (journey.seconds / 60.0) as u32;
-    let seconds = journey.seconds as u32 % 60;
-    let summary = format!(
-        "Delivered!\n\nFish cakes  {} / {}\nTime  {minutes}:{seconds:02}\nFaints  {}\n\n{}",
-        journey.fish_cake,
-        journey.fish_cake_total,
-        journey.faints,
-        if chapter.next().is_some() {
-            "Space or click for the next chapter"
-        } else {
-            "The End. Thank you for playing!"
-        }
-    );
-    commands.spawn((
-        label(summary, 44.0, gaze.0.extend(CARD_DEPTH)),
-        DespawnOnExit(Screen::Delivered),
-    ));
-}
-
-fn hang_boards(commands: &mut Commands, gallery: &Gallery) {
+fn hang_boards(commands: &mut Commands, gallery: &Gallery, save: &Save) {
     let middle = (Chapter::ALL.len() as f32 - 1.0) / 2.0;
     for (index, chapter) in Chapter::ALL.into_iter().enumerate() {
         let x = (index as f32 - middle) * BOARD_SPACING;
@@ -142,7 +116,21 @@ fn hang_boards(commands: &mut Commands, gallery: &Gallery) {
                 Transform::from_xyz(x, BOARD_RISE, CARD_DEPTH),
                 DespawnOnExit(Screen::Title),
             ))
-            .with_child(label(chapter.title(), 25.0, vec3(0.0, 36.0, 0.1)));
+            .with_children(|board| {
+                board.spawn(label(chapter.title(), 25.0, vec3(0.0, 47.0, 0.1)));
+                board.spawn(label(boast(chapter, save), 18.0, vec3(0.0, 18.0, 0.1)));
+            });
+    }
+}
+
+fn boast(chapter: Chapter, save: &Save) -> String {
+    match (chapter, save.best(chapter)) {
+        (Chapter::EndlessDelivery, _) if save.best_run > 0 => {
+            format!("Best {} points", save.best_run)
+        }
+        (Chapter::EndlessDelivery, _) => "How far can you get?".to_owned(),
+        (_, Some(best)) => format!("Medals {}/3   Cakes {}", best.medals, best.fish_cake),
+        (_, None) => "Not delivered yet".to_owned(),
     }
 }
 
@@ -192,7 +180,15 @@ fn set_off(
 ) {
     if controls.confirm {
         sounds.write(Sound::Confirm);
-        *tale = Tale::opening(*chapter);
+        depart(*chapter, &mut tale, &mut screen);
+    }
+}
+
+fn depart(chapter: Chapter, tale: &mut Tale, screen: &mut NextState<Screen>) {
+    if chapter.opening().is_empty() {
+        screen.set(Screen::Playing);
+    } else {
+        *tale = Tale::opening(chapter);
         screen.set(Screen::Story);
     }
 }
@@ -204,15 +200,21 @@ fn carry_on(
     mut screen: ResMut<NextState<Screen>>,
     mut sounds: MessageWriter<Sound>,
 ) {
+    if controls.quit {
+        screen.set(Screen::Title);
+        return;
+    }
     if !controls.confirm {
         return;
     }
     sounds.write(Sound::Confirm);
-    if let Some(next) = chapter.next() {
-        *chapter = next;
-        *tale = Tale::opening(next);
-        screen.set(Screen::Story);
+    if *chapter == Chapter::EndlessDelivery {
+        screen.set(Screen::Playing);
+    } else if let Some(sequel) = chapter.sequel() {
+        *chapter = sequel;
+        depart(sequel, &mut tale, &mut screen);
     } else {
+        *chapter = Chapter::EndlessDelivery;
         screen.set(Screen::Title);
     }
 }

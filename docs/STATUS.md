@@ -4,7 +4,7 @@ Updated 2026-12-28.
 
 ## Works today
 
-- Title screen with a chapter picker, three full levels and a results screen.
+- Title screen with a chapter picker, three full levels and a results card with medals.
 - Running, coyote time, jump buffering, double jump, slide, three-hit combo and
   throwing chopsticks. Noodle stands are checkpoints.
 - Three kinds of Hungry villager, fish cakes to collect, onigiri as health.
@@ -20,15 +20,20 @@ Updated 2026-12-28.
   back, timed fireworks and the Suzu boss fight.
 - Chapter 3, the Steam Keep: conveyor belts, steam vents, Kettlebots that lob hot rice,
   the Shogun Kurogane boss fight and the end of the story.
+- Endless Run (`src/game/endless.rs`): random sections are appended ahead of the hero and
+  swept up behind, a stampede chases, score is metres + fish cakes + guests fed.
+- Best results are saved to `~/Library/Application Support/Ninja/save.txt`
+  (`src/game/save.rs`). Hidden runs never read or write it.
 - Daylight and ground colours change along the level.
 
 ## Next
 
-1. Endless Delivery mode and autosave.
+1. Balance everything after the owner has played it.
+2. Ideas: gamepad glyphs, more endless sections, volume control.
 
 ## Known gaps
 
 - The owner has played an early version of level 1 only. Boss difficulty and all of
   chapters 2 and 3 have been tried by the bot, not by a person.
-- The results screen is plain text.
+- Only best results are saved, not the position inside a level.
 - `tools/make_audio.py` still has more comments than the conventions allow.

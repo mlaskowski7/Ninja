@@ -14,6 +14,10 @@ const STICKY_SECONDS: f32 = 1.6;
 const PICKUP_SIZE: Vec2 = vec2(38.0, 38.0);
 const STAND_SIZE: Vec2 = vec2(150.0, 160.0);
 const BOB_HEIGHT: f32 = 5.0;
+const STEPS_PER_METRE: f32 = 40.0;
+const FISH_CAKE_POINTS: u32 = 5;
+const GUEST_POINTS: u32 = 10;
+const CAKE_LOVER_SHARE: f32 = 0.8;
 
 #[derive(Resource, Debug, Default, Clone, Copy)]
 pub struct Journey {
@@ -22,6 +26,42 @@ pub struct Journey {
     pub checkpoint: Vec2,
     pub seconds: f32,
     pub faints: u32,
+    pub fed: u32,
+    pub distance: f32,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Medals {
+    pub is_full: bool,
+    pub is_unhurt: bool,
+}
+
+impl Medals {
+    pub fn len_earned(self) -> u8 {
+        1 + u8::from(self.is_full) + u8::from(self.is_unhurt)
+    }
+}
+
+impl Journey {
+    pub fn metres(&self) -> u32 {
+        (self.distance / STEPS_PER_METRE) as u32
+    }
+
+    pub fn score(&self) -> u32 {
+        self.metres() + self.fish_cake * FISH_CAKE_POINTS + self.fed * GUEST_POINTS
+    }
+
+    pub fn medals(&self) -> Medals {
+        Medals {
+            is_full: self.fish_cake as f32 >= self.fish_cake_total as f32 * CAKE_LOVER_SHARE,
+            is_unhurt: self.faints == 0,
+        }
+    }
+
+    pub fn clock(&self) -> (u32, u32) {
+        let seconds = self.seconds as u32;
+        (seconds / 60, seconds % 60)
+    }
 }
 
 #[derive(Component, Debug, Clone, Copy, PartialEq, Eq)]

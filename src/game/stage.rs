@@ -1,4 +1,6 @@
 use bevy::prelude::*;
+use bevy::tasks::futures::check_ready;
+use bevy::tasks::{AsyncComputeTaskPool, Task};
 use rand::rngs::SmallRng;
 use rand::{Rng, SeedableRng};
 
@@ -7,6 +9,7 @@ use super::chapter::Chapter;
 use super::chat::{Chat, Load};
 use super::course::{Course, Placement, Thing};
 use super::effects::Burst;
+use super::endless::is_endless;
 use super::gallery::{Gallery, Picture};
 use super::hero::{Action, Hero, MAX_ONIGIRI};
 use super::pickups::{
@@ -17,11 +20,11 @@ use super::text::label;
 use super::thrower::Trade;
 use super::toys::{Drum, Pendulum, spawn_firework, spawn_steam_vent};
 use super::{Screen, Step, belts, chat, gramps, hungry, shogun, stampede, suzu, thrower};
-use crate::art::{TERRAIN_MARGIN, TerrainStyle, paint_terrain};
+use crate::art::{Canvas, TERRAIN_MARGIN, TerrainStyle, paint_terrain};
 
 const START: Vec2 = vec2(110.0, 4.0);
 const PIT_DEPTH: f32 = -330.0;
-const FAINT_SECONDS: f32 = 1.3;
+pub const FAINT_SECONDS: f32 = 1.3;
 const LOG_CLEARANCE: f32 = 70.0;
 const SWING_LENGTH: f32 = 520.0;
 const ROPE_COLOR: Color = Color::srgb(0.42, 0.29, 0.25);
@@ -31,14 +34,21 @@ const DECOR_SPACING: std::ops::Range<f32> = 230.0..420.0;
 #[derive(Message, Debug, Clone, Copy)]
 pub struct Rewind;
 
+#[derive(Component)]
+struct Painting {
+    painting: Task<Canvas>,
+    solid: Solid,
+}
+
 pub fn plugin(app: &mut App) {
     app.add_message::<Rewind>()
         .init_resource::<Course>()
         .init_resource::<Solids>()
         .add_systems(OnEnter(Screen::Playing), build_stage)
+        .add_systems(Update, hang_paintings.in_set(Step::Show))
         .add_systems(
             Update,
-            (tumble_into_pit, wake_at_checkpoint).in_set(Step::Fight),
+            (tumble_into_pit, wake_at_checkpoint.run_if(not(is_endless))).in_set(Step::Fight),
         );
 }
 
@@ -52,13 +62,8 @@ fn build_stage(
     for solid in &course.solids {
         let style = chapter.terrain(solid.area.min.x / course.length());
         spawn_terrain(&mut commands, &mut images, solid, style);
-        if solid.kind == SolidKind::Block {
-            scatter_decor(&mut commands, &decor(&gallery, *chapter), &course, solid);
-        }
     }
-    for placement in &course.placements {
-        spawn_thing(&mut commands, &gallery, *placement);
-    }
+    furnish(&mut commands, &gallery, *chapter, &course);
     spawn_hero(&mut commands, &gallery);
     commands.insert_resource(Journey {
         checkpoint: START,
@@ -67,6 +72,16 @@ fn build_stage(
     });
     commands.insert_resource(Solids(course.solids.clone()));
     commands.insert_resource(course);
+}
+
+pub fn furnish(commands: &mut Commands, gallery: &Gallery, chapter: Chapter, course: &Course) {
+    let blocks = course.solids.iter();
+    for solid in blocks.filter(|solid| solid.kind == SolidKind::Block) {
+        scatter_decor(commands, &decor(gallery, chapter), course, solid);
+    }
+    for placement in &course.placements {
+        spawn_thing(commands, gallery, *placement);
+    }
 }
 
 fn count_fish_cake(course: &Course) -> u32 {
@@ -89,7 +104,7 @@ fn is_crowded(course: &Course, x: f32) -> bool {
 fn decor(gallery: &Gallery, chapter: Chapter) -> [(&Picture, f32); 5] {
     let (scenic, town, keep) = (&gallery.scenic, &gallery.town, &gallery.keep);
     match chapter {
-        Chapter::BambooRoad => [
+        Chapter::BambooRoad | Chapter::EndlessDelivery => [
             (&scenic.stone_lantern, 54.0),
             (&scenic.boulder, 28.0),
             (&scenic.flowers, 26.0),
@@ -142,20 +157,48 @@ fn spawn_terrain(
     solid: &Solid,
     style: TerrainStyle,
 ) {
+    let picture = Picture::develop(&paint_solid(solid, style), images);
+    commands.spawn(terrain(&picture, solid));
+}
+
+fn paint_solid(solid: &Solid, style: TerrainStyle) -> Canvas {
     let size = solid.area.size();
     let seed = solid.area.min.x.to_bits();
-    let canvas = paint_terrain((size.x, size.y), style, u64::from(seed));
-    let picture = Picture::develop(&canvas, images);
+    paint_terrain((size.x, size.y), style, u64::from(seed))
+}
+
+fn terrain(picture: &Picture, solid: &Solid) -> impl Bundle {
     let corner = vec2(
         solid.area.min.x - TERRAIN_MARGIN,
         solid.area.max.y + TERRAIN_MARGIN,
     );
     let center = corner + picture.size() * vec2(0.5, -0.5);
-    commands.spawn((
+    (
         picture.sprite(),
         Transform::from_translation(center.extend(-5.0)),
         DespawnOnExit(Screen::Playing),
-    ));
+    )
+}
+
+pub fn paint_ahead(commands: &mut Commands, solid: Solid, style: TerrainStyle) {
+    let painting = AsyncComputeTaskPool::get().spawn(async move { paint_solid(&solid, style) });
+    commands.spawn((Painting { painting, solid }, DespawnOnExit(Screen::Playing)));
+}
+
+fn hang_paintings(
+    mut commands: Commands,
+    mut images: ResMut<Assets<Image>>,
+    mut paintings: Query<(Entity, &mut Painting)>,
+) {
+    for (entity, mut wet) in &mut paintings {
+        if let Some(canvas) = check_ready(&mut wet.painting) {
+            let picture = Picture::develop(&canvas, &mut images);
+            commands
+                .entity(entity)
+                .remove::<Painting>()
+                .insert(terrain(&picture, &wet.solid));
+        }
+    }
 }
 
 fn spawn_hero(commands: &mut Commands, gallery: &Gallery) {
@@ -267,7 +310,8 @@ fn spawn_thing(commands: &mut Commands, gallery: &Gallery, Placement { thing, at
             hungry::spawn(commands, gallery, villager, at);
         }
         Thing::BigGramps => gramps::spawn(commands, gallery, at),
-        Thing::Stampede => stampede::spawn(commands, gallery, at),
+        Thing::Stampede => stampede::spawn(commands, gallery, at, stampede::LENGTH),
+        Thing::Chase => stampede::spawn(commands, gallery, at, f32::INFINITY),
         Thing::Sign(words) => {
             let entity = place(&items.sign, 98.0, -3.0);
             commands

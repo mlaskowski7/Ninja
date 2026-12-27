@@ -20,6 +20,7 @@ mod chapter_two;
 mod chat;
 mod combat;
 mod effects;
+mod endless;
 mod gramps;
 mod hud;
 mod kettle;
@@ -27,7 +28,9 @@ mod keycaps;
 mod parcel;
 mod projectiles;
 mod puppet;
+mod results;
 mod rig;
+mod save;
 mod scarf;
 mod script;
 mod shogun;
@@ -44,8 +47,6 @@ mod whispers;
 
 use bevy::prelude::*;
 use bevy::render::pipelined_rendering::PipelinedRenderingPlugin;
-
-use chapter::Chapter;
 
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Hash, States)]
 pub enum Screen {
@@ -100,7 +101,6 @@ impl Plugin for GamePlugin {
                 .disable::<PipelinedRenderingPlugin>(),
         )
         .init_state::<Screen>()
-        .init_resource::<Chapter>()
         .configure_sets(
             Update,
             (
@@ -130,6 +130,10 @@ impl Plugin for GamePlugin {
             kettle::plugin,
             belts::plugin,
             shogun::plugin,
+            endless::plugin,
+            save::SavePlugin {
+                presence: self.presence,
+            },
         ))
         .add_plugins((
             story::plugin,

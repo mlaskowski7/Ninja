@@ -1,6 +1,7 @@
 use bevy::prelude::*;
 
 use super::camera::{Gaze, VIEW_HEIGHT, half_view};
+use super::chapter::Chapter;
 use super::gallery::Gallery;
 use super::hero::{Hero, MAX_ONIGIRI};
 use super::pickups::Journey;
@@ -79,11 +80,19 @@ fn show_onigiri(
     }
 }
 
-fn show_fish_cake(journey: Res<Journey>, mut count: Single<&mut Text2d, With<FishCakeCount>>) {
-    let words = format!(
-        "Fish cakes {}/{}",
-        journey.fish_cake, journey.fish_cake_total
-    );
+fn show_fish_cake(
+    chapter: Res<Chapter>,
+    journey: Res<Journey>,
+    mut count: Single<&mut Text2d, With<FishCakeCount>>,
+) {
+    let words = if *chapter == Chapter::EndlessDelivery {
+        format!("{} points", journey.score())
+    } else {
+        format!(
+            "Fish cakes {}/{}",
+            journey.fish_cake, journey.fish_cake_total
+        )
+    };
     if count.0 != words {
         count.0 = words;
     }

@@ -6,7 +6,7 @@ use super::effects::{Burst, HitStop, Shake};
 use super::foe::Foe;
 use super::gallery::Gallery;
 use super::hero::{Action, Hero, SLASH_SECONDS};
-use super::pickups::Breakable;
+use super::pickups::{Breakable, Journey};
 use super::sound::Sound;
 
 const SLASH_REACH: Vec2 = vec2(112.0, 104.0);
@@ -165,6 +165,7 @@ pub fn bite(
 pub fn serve_foes(
     mut servings: MessageReader<Serve>,
     mut crowd: Query<(&mut Foe, &mut Body, &Transform)>,
+    mut journey: ResMut<Journey>,
     mut stop: ResMut<HitStop>,
     mut shake: ResMut<Shake>,
     mut bursts: MessageWriter<Burst>,
@@ -188,6 +189,7 @@ pub fn serve_foes(
         bursts.write(Burst::Sparks(
             transform.translation.truncate() + Vec2::Y * 50.0,
         ));
+        journey.fed += u32::from(foe.is_fed());
         sounds.write(if foe.is_fed() { Sound::Fed } else { Sound::Hit });
         stop.freeze(if foe.is_fed() { 0.1 } else { 0.055 });
         shake.jolt(if foe.is_fed() { 0.5 } else { 0.32 });

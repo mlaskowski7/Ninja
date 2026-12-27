@@ -22,6 +22,7 @@ const PAGE_SECONDS: f32 = 0.85;
 const TEA_AFTER_SECONDS: f32 = 2.0;
 const TEA_SECONDS: f32 = 8.0;
 const RESULTS_SECONDS: f32 = 1.5;
+const ENDLESS_ENOUGH: f32 = 14_000.0;
 const PATIENCE_SECONDS: f32 = 75.0;
 const BOSS_SIGHT: f32 = 800.0;
 const GUARD_DISTANCE: f32 = 420.0;
@@ -41,6 +42,8 @@ enum Scene {
     Keep,
     Vents,
     Shogun,
+    Endless,
+    Caught,
     TeaBreak,
 }
 
@@ -55,6 +58,8 @@ impl Scene {
             Some("keep") => Self::Keep,
             Some("vents") => Self::Vents,
             Some("shogun") => Self::Shogun,
+            Some("endless") => Self::Endless,
+            Some("caught") => Self::Caught,
             Some("tea") => Self::TeaBreak,
             _ => Self::Level,
         }
@@ -71,6 +76,8 @@ impl Scene {
             Self::Keep => "target/playtest/keep",
             Self::Vents => "target/playtest/vents",
             Self::Shogun => "target/playtest/shogun",
+            Self::Endless => "target/playtest/endless",
+            Self::Caught => "target/playtest/caught",
             Self::TeaBreak => "target/playtest/tea",
         }
     }
@@ -79,13 +86,19 @@ impl Scene {
         match self {
             Self::Lanterns | Self::Fireworks | Self::Suzu => Chapter::LanternNight,
             Self::Keep | Self::Vents | Self::Shogun => Chapter::SteamKeep,
+            Self::Endless | Self::Caught => Chapter::EndlessDelivery,
             Self::Level | Self::Stampede | Self::Boss | Self::TeaBreak => Chapter::BambooRoad,
         }
     }
 
     fn landmark(self) -> Option<Thing> {
         match self {
-            Self::Level | Self::Lanterns | Self::Keep | Self::TeaBreak => None,
+            Self::Level
+            | Self::Lanterns
+            | Self::Keep
+            | Self::Endless
+            | Self::Caught
+            | Self::TeaBreak => None,
             Self::Vents => Some(Thing::SteamVent),
             Self::Shogun => Some(Thing::ShogunFight),
             Self::Fireworks => Some(Thing::Firework),
@@ -117,7 +130,11 @@ fn main() -> AppExit {
             (
                 press_on.run_if(in_state(Screen::Title).xor(in_state(Screen::Story))),
                 skip_ahead.run_if(resource_changed::<Course>),
-                play.run_if(in_state(Screen::Playing)),
+                play.run_if(in_state(Screen::Playing))
+                    .run_if(not(resource_equals(Scene::Caught))),
+                stroll
+                    .run_if(in_state(Screen::Playing))
+                    .run_if(resource_equals(Scene::Caught)),
             )
                 .after(read_controls)
                 .in_set(Step::Sense),
@@ -228,7 +245,17 @@ fn stop_at_scene_end(
         Scene::Fireworks => Thing::SuzuFight,
         Scene::Keep => Thing::SteamVent,
         Scene::Vents => Thing::ShogunFight,
-        Scene::Boss | Scene::Suzu | Scene::Shogun | Scene::TeaBreak => return,
+        Scene::Endless if journey.distance > ENDLESS_ENOUGH => {
+            info!("the bot ran {} metres", journey.metres());
+            exit.write(AppExit::Success);
+            return;
+        }
+        Scene::Boss
+        | Scene::Suzu
+        | Scene::Shogun
+        | Scene::Endless
+        | Scene::Caught
+        | Scene::TeaBreak => return,
     };
     let is_done =
         position_of(&course, end).is_some_and(|spot| player.translation.x > spot.x - 900.0);
@@ -236,6 +263,17 @@ fn stop_at_scene_end(
         info!("the bot finished the scene with {} faints", journey.faints);
         exit.write(AppExit::Success);
     }
+}
+
+fn stroll(player: Single<&Transform, With<Hero>>, mut controls: ResMut<Controls>) {
+    *controls = Controls {
+        direction: if player.translation.x < 800.0 {
+            1.0
+        } else {
+            0.0
+        },
+        ..default()
+    };
 }
 
 fn play(

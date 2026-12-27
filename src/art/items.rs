@@ -26,6 +26,7 @@ pub struct ItemArt {
     pub gate: Canvas,
     pub sign: Canvas,
     pub panel: Canvas,
+    pub card: Canvas,
     pub shockwave: Canvas,
 }
 
@@ -47,7 +48,8 @@ impl ItemArt {
             leaf: leaf(),
             gate: gate(),
             sign: sign(),
-            panel: panel(),
+            panel: panel(1020.0, 190.0),
+            card: panel(660.0, 330.0),
             shockwave: shockwave(),
         }
     }
@@ -369,9 +371,9 @@ fn sign() -> Canvas {
     canvas
 }
 
-fn panel() -> Canvas {
-    let mut canvas = Canvas::centered(1040.0, 210.0);
-    let paper = Shape::rounded_rect((0.0, 0.0), (1020.0, 190.0), 30.0);
+fn panel(width: f32, height: f32) -> Canvas {
+    let mut canvas = Canvas::centered(width + 20.0, height + 20.0);
+    let paper = Shape::rounded_rect((0.0, 0.0), (width, height), 30.0);
     canvas.toon(&paper, RICE);
     canvas
 }
