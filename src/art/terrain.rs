@@ -7,6 +7,8 @@ use super::palette::{INK, WHITE, mix, rgb, rgba};
 pub const TERRAIN_MARGIN: f32 = 28.0;
 const TURF_DEPTH: f32 = 20.0;
 const BEAM_SPACING: f32 = 150.0;
+const PLATE_WIDTH: f32 = 170.0;
+const PLATE_HEIGHT: f32 = 120.0;
 const TILE_WIDTH: f32 = 30.0;
 const WINDOW: u32 = 0xffd873;
 
@@ -14,6 +16,7 @@ const WINDOW: u32 = 0xffd873;
 pub enum Surface {
     Meadow,
     Rooftop,
+    Iron,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -44,6 +47,16 @@ impl TerrainStyle {
         soil: 0x6d5fa8,
         turf: 0x3f6fb5,
     };
+    pub const KITCHEN_IRON: Self = Self {
+        surface: Surface::Iron,
+        soil: 0x6b4a6a,
+        turf: 0xe08a4e,
+    };
+    pub const THRONE_IRON: Self = Self {
+        surface: Surface::Iron,
+        soil: 0x5b3a58,
+        turf: 0xffc43d,
+    };
     pub const FESTIVAL_ROOFS: Self = Self {
         surface: Surface::Rooftop,
         soil: 0x7d5a94,
@@ -55,15 +68,19 @@ pub fn paint_terrain(size: (f32, f32), style: TerrainStyle, seed: u64) -> Canvas
     let (width, height) = size;
     let mut rng = SmallRng::seed_from_u64(seed);
     let mut canvas = Canvas::top_left(width + TERRAIN_MARGIN * 2.0, height + TERRAIN_MARGIN * 2.0);
-    canvas.at((TERRAIN_MARGIN, TERRAIN_MARGIN), 0.0, |canvas| {
-        if style.surface == Surface::Rooftop {
-            paint_house(canvas, size, style, &mut rng);
-            return;
-        }
-        paint_soil(canvas, size, style, &mut rng);
-        paint_turf(canvas, width, style, &mut rng);
-        paint_tufts(canvas, width, style, &mut rng);
-    });
+    canvas.at(
+        (TERRAIN_MARGIN, TERRAIN_MARGIN),
+        0.0,
+        |canvas| match style.surface {
+            Surface::Rooftop => paint_house(canvas, size, style, &mut rng),
+            Surface::Iron => paint_iron(canvas, size, style),
+            Surface::Meadow => {
+                paint_soil(canvas, size, style, &mut rng);
+                paint_turf(canvas, width, style, &mut rng);
+                paint_tufts(canvas, width, style, &mut rng);
+            }
+        },
+    );
     canvas
 }
 
@@ -215,4 +232,34 @@ fn paint_tiles(canvas: &mut Canvas, width: f32, style: TerrainStyle) {
     }
     let ridge = Shape::rounded_rect((width / 2.0, 4.0), (width + 24.0, 12.0), 6.0);
     canvas.toon(&ridge, mix(style.turf, WHITE, 0.3));
+}
+
+fn paint_iron(canvas: &mut Canvas, (width, height): (f32, f32), style: TerrainStyle) {
+    let slab = Shape::rounded_rect((width / 2.0, height / 2.0), (width, height), 6.0);
+    let seam = rgb(mix(style.soil, INK, 0.4));
+    let columns = (width / PLATE_WIDTH).round().max(1.0) as usize;
+    let plate = width / columns as f32;
+    canvas.toon_with(&slab, style.soil, |clip| {
+        for column in 1..columns {
+            let x = column as f32 * plate;
+            clip.stroke(&Shape::curve(&[(x, 0.0), (x, height)]), seam, 6.0);
+        }
+        for row in 1..=(height / PLATE_HEIGHT) as usize {
+            let y = 24.0 + row as f32 * PLATE_HEIGHT;
+            clip.stroke(&Shape::curve(&[(0.0, y), (width, y)]), seam, 6.0);
+        }
+        for column in 0..columns {
+            for row in 0..=(height / PLATE_HEIGHT) as usize {
+                let (left, top) = (column as f32 * plate, 24.0 + row as f32 * PLATE_HEIGHT);
+                for x in [left + 16.0, left + plate - 16.0] {
+                    clip.fill(&Shape::circle((x, top + 18.0), 5.0), seam);
+                }
+            }
+        }
+    });
+    let rim = Shape::rounded_rect((width / 2.0, 9.0), (width + 14.0, 22.0), 9.0);
+    canvas.toon_with(&rim, style.turf, |clip| {
+        let shine = Shape::curve(&[(6.0, 3.0), (width - 6.0, 3.0)]);
+        clip.stroke(&shine, rgba(WHITE, 0.45), 4.0);
+    });
 }

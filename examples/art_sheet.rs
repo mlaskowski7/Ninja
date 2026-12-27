@@ -2,8 +2,8 @@ use std::{fs, path::Path};
 
 use anyhow::Context;
 use ninja::art::{
-    Canvas, HungryArt, ItemArt, NinjaArt, Outfit, SceneryArt, TERRAIN_MARGIN, TerrainStyle,
-    TownArt, Villager, paint_terrain,
+    Canvas, HungryArt, ItemArt, KeepArt, NinjaArt, Outfit, SceneryArt, TERRAIN_MARGIN,
+    TerrainStyle, TownArt, Villager, paint_terrain,
 };
 
 const SHEET_FOLDER: &str = "target/art";
@@ -13,6 +13,7 @@ fn main() -> anyhow::Result<()> {
     save(&scene(), "scene")?;
     save(&items(), "items")?;
     save(&town(), "town")?;
+    save(&keep(), "keep")?;
     save(&icon(), "icon")
 }
 
@@ -78,6 +79,42 @@ fn town() -> Canvas {
     sheet.stamp(&art.parcel, (700.0, 500.0), 0.0);
     sheet.stamp(&art.fountain, (1100.0, 340.0), 0.0);
     sheet.stamp(&art.mortar, (1100.0, 470.0), 0.0);
+    sheet.stamp(&scenery.foreground, (640.0, 380.0), 0.0);
+    sheet
+}
+
+fn keep() -> Canvas {
+    let mut sheet = Canvas::top_left(1280.0, 720.0);
+    let scenery = SceneryArt::steam_keep();
+    for layer in [
+        &scenery.sky,
+        &scenery.mountains,
+        &scenery.hills,
+        &scenery.grove,
+    ] {
+        sheet.stamp(layer, (640.0, 380.0), 0.0);
+    }
+    let style = TerrainStyle::KITCHEN_IRON;
+    stamp_ground(&mut sheet, style, (-30.0, 560.0), (700.0, 420.0));
+    let throne = TerrainStyle::THRONE_IRON;
+    stamp_ground(&mut sheet, throne, (730.0, 560.0), (600.0, 420.0));
+    let art = KeepArt::paint();
+    sheet.stamp(&art.kettle_foot, (106.0, 552.0), 0.0);
+    sheet.stamp(&art.kettle_foot, (138.0, 552.0), 0.0);
+    sheet.stamp(&art.kettle, (120.0, 510.0), 0.0);
+    sheet.stamp(&art.kettle_lid, (120.0, 470.0), 0.0);
+    sheet.stamp(&art.hot_rice, (220.0, 440.0), 0.0);
+    sheet.stamp(&art.gauge, (290.0, 500.0), 0.0);
+    sheet.stamp(&art.gear, (390.0, 500.0), 0.0);
+    sheet.stamp(&art.barrel, (500.0, 516.0), 0.0);
+    sheet.stamp(&art.vent, (600.0, 548.0), 0.0);
+    sheet.stamp(&art.steam_jet, (600.0, 420.0), 0.0);
+    sheet.stamp(&art.shogun_body, (1000.0, 402.0), 0.0);
+    sheet.stamp(&art.shogun_angry, (1000.0, 380.0), 0.0);
+    sheet.stamp(&art.shogun_helmet, (1000.0, 212.0), 0.0);
+    sheet.stamp(&art.gauntlet, (780.0, 330.0), 0.0);
+    sheet.stamp(&art.shogun_happy, (300.0, 200.0), 0.0);
+    sheet.stamp(&art.shogun_tired, (560.0, 200.0), 0.0);
     sheet.stamp(&scenery.foreground, (640.0, 380.0), 0.0);
     sheet
 }
