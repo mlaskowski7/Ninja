@@ -16,7 +16,10 @@ pub fn label(words: impl Into<String>, size: f32, position: Vec3) -> impl Bundle
         },
         TextColor(Color::WHITE),
         TextLayout::justify(Justify::Center),
-        Text2dShadow { offset: vec2(size * 0.09, -size * 0.09) * SHARPNESS, color: INK },
+        Text2dShadow {
+            offset: vec2(size * 0.09, -size * 0.09) * SHARPNESS,
+            color: INK,
+        },
         Transform::from_translation(position).with_scale(Vec3::splat(1.0 / SHARPNESS)),
     )
 }

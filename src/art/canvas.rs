@@ -162,6 +162,13 @@ impl Canvas {
         self.transform = outer;
     }
 
+    pub fn enlarged(&mut self, factor: f32, draw: impl FnOnce(&mut Self)) {
+        let outer = self.transform;
+        self.transform = outer.pre_scale(factor, factor);
+        draw(self);
+        self.transform = outer;
+    }
+
     pub fn fill(&mut self, shape: &Shape, color: Color) {
         self.fill_with(shape, Shader::SolidColor(color), None);
     }

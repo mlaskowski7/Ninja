@@ -6,7 +6,9 @@ use super::course::{Course, Placement, Thing};
 use super::effects::Burst;
 use super::gallery::{Gallery, Picture};
 use super::mochi::{Action, MAX_ONIGIRI, Mochi};
-use super::pickups::{Bobbing, Breakable, Finish, Hazard, Journey, NoodleStand, Pickup, StickyBush};
+use super::pickups::{
+    Bobbing, Breakable, Finish, Hazard, Journey, NoodleStand, Pickup, StickyBush,
+};
 use super::text::label;
 use super::{Screen, Step, hungry, mochi_rig};
 use crate::art::{TERRAIN_MARGIN, TerrainStyle, paint_terrain};
@@ -20,7 +22,10 @@ pub fn plugin(app: &mut App) {
     app.init_resource::<Course>()
         .init_resource::<Solids>()
         .add_systems(OnEnter(Screen::Playing), build_stage)
-        .add_systems(Update, (tumble_into_pit, wake_at_checkpoint).in_set(Step::Fight));
+        .add_systems(
+            Update,
+            (tumble_into_pit, wake_at_checkpoint).in_set(Step::Fight),
+        );
 }
 
 fn build_stage(mut commands: Commands, gallery: Res<Gallery>, mut images: ResMut<Assets<Image>>) {
@@ -42,7 +47,10 @@ fn build_stage(mut commands: Commands, gallery: Res<Gallery>, mut images: ResMut
 }
 
 fn count_naruto(course: &Course) -> u32 {
-    let naruto = course.placements.iter().filter(|placement| placement.thing == Thing::Naruto);
+    let naruto = course
+        .placements
+        .iter()
+        .filter(|placement| placement.thing == Thing::Naruto);
     naruto.count() as u32
 }
 
@@ -51,7 +59,10 @@ fn spawn_terrain(commands: &mut Commands, images: &mut Assets<Image>, solid: &So
     let seed = solid.area.min.x.to_bits();
     let canvas = paint_terrain((size.x, size.y), TerrainStyle::BAMBOO_ROAD, u64::from(seed));
     let picture = Picture::develop(&canvas, images);
-    let corner = vec2(solid.area.min.x - TERRAIN_MARGIN, solid.area.max.y + TERRAIN_MARGIN);
+    let corner = vec2(
+        solid.area.min.x - TERRAIN_MARGIN,
+        solid.area.max.y + TERRAIN_MARGIN,
+    );
     let center = corner + picture.size() * vec2(0.5, -0.5);
     commands.spawn((
         picture.sprite(),
@@ -77,21 +88,31 @@ fn spawn_thing(commands: &mut Commands, gallery: &Gallery, Placement { thing, at
     let mut place = |picture: &Picture, lift: f32, depth: f32| {
         let spot = (at + Vec2::Y * lift).extend(depth);
         commands
-            .spawn((picture.sprite(), Transform::from_translation(spot), DespawnOnExit(Screen::Playing)))
+            .spawn((
+                picture.sprite(),
+                Transform::from_translation(spot),
+                DespawnOnExit(Screen::Playing),
+            ))
             .id()
     };
     match thing {
         Thing::Naruto => {
             let entity = place(&items.naruto, 0.0, 3.0);
-            commands.entity(entity).insert((Pickup::Naruto, Bobbing { rest: at.y }));
+            commands
+                .entity(entity)
+                .insert((Pickup::Naruto, Bobbing { rest: at.y }));
         }
         Thing::Onigiri => {
             let entity = place(&items.onigiri, 34.0, 3.0);
-            commands.entity(entity).insert((Pickup::Onigiri, Bobbing { rest: at.y + 34.0 }));
+            commands
+                .entity(entity)
+                .insert((Pickup::Onigiri, Bobbing { rest: at.y + 34.0 }));
         }
         Thing::ChopstickBundle => {
             let entity = place(&items.chopsticks, 46.0, 3.0);
-            commands.entity(entity).insert((Pickup::Chopsticks, Bobbing { rest: at.y + 46.0 }));
+            commands
+                .entity(entity)
+                .insert((Pickup::Chopsticks, Bobbing { rest: at.y + 46.0 }));
         }
         Thing::NoodleStand => {
             let entity = place(&items.noodle_stand, 82.0, -2.0);
@@ -99,24 +120,39 @@ fn spawn_thing(commands: &mut Commands, gallery: &Gallery, Placement { thing, at
         }
         Thing::StickyBush => {
             let entity = place(&items.sticky_bush, 32.0, 4.0);
-            commands.entity(entity).insert((StickyBush, Breakable { size: vec2(70.0, 60.0) }));
+            commands.entity(entity).insert((
+                StickyBush,
+                Breakable {
+                    size: vec2(70.0, 60.0),
+                },
+            ));
         }
         Thing::Sawhorse => {
             let entity = place(&items.sawhorse, 30.0, 4.0);
-            commands
-                .entity(entity)
-                .insert((Hazard { size: vec2(58.0, 44.0) }, Breakable { size: vec2(76.0, 56.0) }));
+            commands.entity(entity).insert((
+                Hazard {
+                    size: vec2(58.0, 44.0),
+                },
+                Breakable {
+                    size: vec2(76.0, 56.0),
+                },
+            ));
         }
         Thing::HangingLog => {
             let entity = place(&items.log, LOG_CLEARANCE, 4.0);
-            commands.entity(entity).insert(Hazard { size: vec2(104.0, 28.0) });
+            commands.entity(entity).insert(Hazard {
+                size: vec2(104.0, 28.0),
+            });
             for side in [-40.0, 40.0] {
                 spawn_rope(commands, at + vec2(side, LOG_CLEARANCE));
             }
         }
         Thing::Hungry(villager) => hungry::spawn(commands, gallery, villager, at),
         Thing::Sign(words) => {
-            commands.spawn((label(words, 25.0, (at + Vec2::Y * 235.0).extend(1.0)), DespawnOnExit(Screen::Playing)));
+            let entity = place(&items.sign, 98.0, -3.0);
+            commands
+                .entity(entity)
+                .with_child(label(words, 23.0, vec3(0.0, 36.0, 0.1)));
         }
         Thing::Finish => {
             let entity = place(&items.gate, 129.0, -1.0);
@@ -152,7 +188,9 @@ fn wake_at_checkpoint(
     mut bursts: MessageWriter<Burst>,
 ) {
     let (mut mochi, mut body, mut transform) = player.into_inner();
-    let Action::Fainted { elapsed } = mochi.action else { return };
+    let Action::Fainted { elapsed } = mochi.action else {
+        return;
+    };
     if elapsed < FAINT_SECONDS {
         return;
     }

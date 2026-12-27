@@ -43,15 +43,15 @@ pub enum Step {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-pub enum WindowFocus {
+pub enum Presence {
     #[default]
-    Grab,
-    StayInBackground,
+    OnScreen,
+    Hidden,
 }
 
 #[derive(Debug, Clone, Copy, Default)]
 pub struct GamePlugin {
-    pub focus: WindowFocus,
+    pub presence: Presence,
 }
 
 impl Plugin for GamePlugin {
@@ -59,42 +59,48 @@ impl Plugin for GamePlugin {
         let window = Window {
             title: "Ninja".into(),
             resolution: (1280, 720).into(),
-            focused: self.focus == WindowFocus::Grab,
+            focused: self.presence == Presence::OnScreen,
+            visible: self.presence == Presence::OnScreen,
             ..default()
         };
-        app.add_plugins(DefaultPlugins.set(WindowPlugin { primary_window: Some(window), ..default() }))
-            .init_state::<Screen>()
-            .configure_sets(
-                Update,
-                (
-                    Step::Sense,
-                    (Step::Think, Step::Move, Step::Fight)
-                        .chain()
-                        .run_if(in_state(Screen::Playing)),
-                    Step::Show,
-                )
-                    .chain(),
+        app.add_plugins(DefaultPlugins.set(WindowPlugin {
+            primary_window: Some(window),
+            ..default()
+        }))
+        .init_state::<Screen>()
+        .configure_sets(
+            Update,
+            (
+                Step::Sense,
+                (Step::Think, Step::Move, Step::Fight)
+                    .chain()
+                    .run_if(in_state(Screen::Playing)),
+                Step::Show,
             )
-            .add_plugins((
-                gallery::plugin,
-                sound::plugin,
-                controls::plugin,
-                camera::plugin,
-                backdrop::plugin,
-                effects::plugin,
-                rig::plugin,
-                title::plugin,
-            ))
-            .add_plugins((
-                stage::plugin,
-                mochi::plugin,
-                mochi_rig::plugin,
-                scarf::plugin,
-                hungry::plugin,
-                projectiles::plugin,
-                pickups::plugin,
-                combat::plugin,
-                hud::plugin,
-            ));
+                .chain(),
+        )
+        .add_plugins((
+            gallery::plugin,
+            sound::SoundPlugin {
+                presence: self.presence,
+            },
+            controls::plugin,
+            camera::plugin,
+            backdrop::plugin,
+            effects::plugin,
+            rig::plugin,
+            title::plugin,
+        ))
+        .add_plugins((
+            stage::plugin,
+            mochi::plugin,
+            mochi_rig::plugin,
+            scarf::plugin,
+            hungry::plugin,
+            projectiles::plugin,
+            pickups::plugin,
+            combat::plugin,
+            hud::plugin,
+        ));
     }
 }

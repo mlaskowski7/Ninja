@@ -43,7 +43,8 @@ fn scroll_scenery(gaze: Res<Gaze>, mut layers: Query<(&Scenery, &mut Transform)>
     let spare_height = (SCENERY_HEIGHT - VIEW_HEIGHT) / 2.0;
     for (scenery, mut transform) in &mut layers {
         let travelled = (gaze.0.x * scenery.scroll).rem_euclid(SCENERY_WIDTH);
-        transform.translation.x = gaze.0.x - travelled + scenery.lap as f32 * SCENERY_WIDTH + SCENERY_WIDTH / 2.0;
+        transform.translation.x =
+            gaze.0.x - travelled + scenery.lap as f32 * SCENERY_WIDTH + SCENERY_WIDTH / 2.0;
         let sink = (gaze.0.y - 175.0).max(0.0) * scenery.lift;
         transform.translation.y = gaze.0.y + spare_height - sink;
     }

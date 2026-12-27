@@ -60,22 +60,39 @@ impl Body {
         let area = self.area(feet);
         let blocks = solids.iter().filter(|solid| {
             solid.kind == SolidKind::Block
-                && overlaps((area.min.y, area.max.y), (solid.area.min.y, solid.area.max.y))
+                && overlaps(
+                    (area.min.y, area.max.y),
+                    (solid.area.min.y, solid.area.max.y),
+                )
         });
         blocks.fold(wanted, |travel, solid| {
-            limit_travel(travel, (area.min.x, area.max.x), (solid.area.min.x, solid.area.max.x))
+            limit_travel(
+                travel,
+                (area.min.x, area.max.x),
+                (solid.area.min.x, solid.area.max.x),
+            )
         })
     }
 
     fn travel_along(&self, feet: Vec2, wanted: f32, solids: &[Solid]) -> f32 {
         let area = self.area(feet);
-        let in_column = solids
-            .iter()
-            .filter(|solid| overlaps((area.min.x, area.max.x), (solid.area.min.x, solid.area.max.x)));
+        let in_column = solids.iter().filter(|solid| {
+            overlaps(
+                (area.min.x, area.max.x),
+                (solid.area.min.x, solid.area.max.x),
+            )
+        });
         in_column
-            .filter(|solid| solid.kind == SolidKind::Block || (wanted <= 0.0 && feet.y >= solid.area.max.y - SKIN))
+            .filter(|solid| {
+                solid.kind == SolidKind::Block
+                    || (wanted <= 0.0 && feet.y >= solid.area.max.y - SKIN)
+            })
             .fold(wanted, |travel, solid| {
-                limit_travel(travel, (area.min.y, area.max.y), (solid.area.min.y, solid.area.max.y))
+                limit_travel(
+                    travel,
+                    (area.min.y, area.max.y),
+                    (solid.area.min.y, solid.area.max.y),
+                )
             })
     }
 }
@@ -99,7 +116,10 @@ mod tests {
     use super::*;
 
     fn floor(kind: SolidKind) -> Solid {
-        Solid { area: Rect::new(-100.0, -50.0, 100.0, 0.0), kind }
+        Solid {
+            area: Rect::new(-100.0, -50.0, 100.0, 0.0),
+            kind,
+        }
     }
 
     #[test]
@@ -132,7 +152,10 @@ mod tests {
     fn running_body_stops_at_a_wall() {
         let mut body = Body::new(30.0, 80.0);
         body.velocity = vec2(900.0, 0.0);
-        let wall = Solid { area: Rect::new(40.0, -50.0, 90.0, 200.0), kind: SolidKind::Block };
+        let wall = Solid {
+            area: Rect::new(40.0, -50.0, 90.0, 200.0),
+            kind: SolidKind::Block,
+        };
         let feet = body.advance(Vec2::ZERO, &[wall], 0.1);
         assert_eq!(feet.x, 25.0);
         assert!(body.is_against_wall);

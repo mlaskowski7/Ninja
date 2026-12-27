@@ -36,35 +36,55 @@ fn show_title(mut commands: Commands, gallery: Res<Gallery>) {
     for (index, letter) in ["N", "I", "N", "J", "A"].into_iter().enumerate() {
         let offset = index as f32 - 2.0;
         commands.spawn((
-            Floating { rest: 345.0, phase: index as f32 * 0.6 },
+            Floating {
+                rest: 345.0,
+                phase: index as f32 * 0.6,
+            },
             label(letter, 170.0, vec3(offset * 118.0, 345.0, CARD_DEPTH)),
             scoped.clone(),
         ));
     }
     commands.spawn((
-        label("The Case of the Stolen Soup", 34.0, vec3(0.0, 212.0, CARD_DEPTH)),
+        label(
+            "The Case of the Stolen Soup",
+            34.0,
+            vec3(0.0, 212.0, CARD_DEPTH),
+        ),
         scoped.clone(),
     ));
     commands.spawn((
-        Floating { rest: -65.0, phase: 0.0 },
+        Floating {
+            rest: -65.0,
+            phase: 0.0,
+        },
         label("Press Space to start", 30.0, vec3(0.0, -65.0, CARD_DEPTH)),
         scoped.clone(),
     ));
     let heads = [
         (gallery.mochi.head.sprite(), 0.0, 1.9),
-        (gallery.hungry(Villager::Grandpa).head.sprite(), -300.0, 1.25),
+        (
+            gallery.hungry(Villager::Grandpa).head.sprite(),
+            -300.0,
+            1.25,
+        ),
         (gallery.hungry(Villager::Granny).head.sprite(), 300.0, 1.25),
     ];
     for (index, (mut sprite, x, size)) in heads.into_iter().enumerate() {
         sprite.flip_x = x > 0.0;
         let mut head = commands.spawn((
-            Floating { rest: 75.0, phase: index as f32 * 1.7 },
+            Floating {
+                rest: 75.0,
+                phase: index as f32 * 1.7,
+            },
             sprite,
             Transform::from_xyz(x, 75.0, CARD_DEPTH).with_scale(Vec3::splat(size)),
             scoped.clone(),
         ));
         if index == 0 {
-            head.with_child((gallery.mochi.eyes_open.sprite(), Transform::from_xyz(16.0, -2.0, 0.1)));
+            head.with_child((
+                gallery.mochi.eyes_open.sprite(),
+                Transform::from_xyz(16.0, -2.0, 0.1),
+            ));
         }
     }
 }
@@ -82,7 +102,9 @@ fn show_results(mut commands: Commands, journey: Res<Journey>, gaze: Res<Gaze>) 
     ));
 }
 
-fn go_to(next: Screen) -> impl FnMut(Res<Controls>, ResMut<NextState<Screen>>, MessageWriter<Sound>) {
+fn go_to(
+    next: Screen,
+) -> impl FnMut(Res<Controls>, ResMut<NextState<Screen>>, MessageWriter<Sound>) {
     move |controls, mut screen, mut sounds| {
         if controls.confirm {
             sounds.write(Sound::Confirm);
@@ -93,6 +115,7 @@ fn go_to(next: Screen) -> impl FnMut(Res<Controls>, ResMut<NextState<Screen>>, M
 
 fn float(time: Res<Time>, mut cards: Query<(&Floating, &mut Transform)>) {
     for (floating, mut transform) in &mut cards {
-        transform.translation.y = floating.rest + (time.elapsed_secs() * 2.2 + floating.phase).sin() * 7.0;
+        transform.translation.y =
+            floating.rest + (time.elapsed_secs() * 2.2 + floating.phase).sin() * 7.0;
     }
 }

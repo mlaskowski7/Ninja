@@ -50,9 +50,27 @@ struct Temperament {
 
 fn temperament(villager: Villager) -> Temperament {
     match villager {
-        Villager::Grandpa => Temperament { health: 3, walk: 38.0, chase: 85.0, lunge: 330.0, size: 1.0 },
-        Villager::Granny => Temperament { health: 2, walk: 46.0, chase: 110.0, lunge: 400.0, size: 0.95 },
-        Villager::Kid => Temperament { health: 1, walk: 70.0, chase: 190.0, lunge: 440.0, size: 0.74 },
+        Villager::Grandpa => Temperament {
+            health: 3,
+            walk: 38.0,
+            chase: 85.0,
+            lunge: 330.0,
+            size: 1.0,
+        },
+        Villager::Granny => Temperament {
+            health: 2,
+            walk: 46.0,
+            chase: 110.0,
+            lunge: 400.0,
+            size: 0.95,
+        },
+        Villager::Kid => Temperament {
+            health: 1,
+            walk: 70.0,
+            chase: 190.0,
+            lunge: 440.0,
+            size: 0.74,
+        },
     }
 }
 
@@ -80,7 +98,9 @@ impl Hungry {
         self.mood = if self.health == 0 {
             Mood::Fed { left: FED_SECONDS }
         } else {
-            Mood::Stagger { left: STAGGER_SECONDS }
+            Mood::Stagger {
+                left: STAGGER_SECONDS,
+            }
         };
     }
 
@@ -90,10 +110,16 @@ impl Hungry {
         let can_bite = distance < BITE_RANGE && to_mochi.y.abs() < 80.0;
         self.mood = match self.mood {
             Mood::Wander if can_see => Mood::Chase,
-            Mood::Chase if can_bite => Mood::Windup { left: WINDUP_SECONDS },
+            Mood::Chase if can_bite => Mood::Windup {
+                left: WINDUP_SECONDS,
+            },
             Mood::Chase if distance > SIGHT * 1.5 => Mood::Wander,
-            Mood::Windup { left } if left <= 0.0 => Mood::Lunge { left: LUNGE_SECONDS },
-            Mood::Lunge { left } if left <= 0.0 => Mood::Recover { left: RECOVER_SECONDS },
+            Mood::Windup { left } if left <= 0.0 => Mood::Lunge {
+                left: LUNGE_SECONDS,
+            },
+            Mood::Lunge { left } if left <= 0.0 => Mood::Recover {
+                left: RECOVER_SECONDS,
+            },
             Mood::Recover { left } | Mood::Stagger { left } if left <= 0.0 => Mood::Chase,
             mood => mood.after(seconds),
         };
@@ -118,11 +144,21 @@ impl Mood {
     fn after(self, seconds: f32) -> Self {
         match self {
             Self::Wander | Self::Chase => self,
-            Self::Windup { left } => Self::Windup { left: left - seconds },
-            Self::Lunge { left } => Self::Lunge { left: left - seconds },
-            Self::Recover { left } => Self::Recover { left: left - seconds },
-            Self::Stagger { left } => Self::Stagger { left: left - seconds },
-            Self::Fed { left } => Self::Fed { left: left - seconds },
+            Self::Windup { left } => Self::Windup {
+                left: left - seconds,
+            },
+            Self::Lunge { left } => Self::Lunge {
+                left: left - seconds,
+            },
+            Self::Recover { left } => Self::Recover {
+                left: left - seconds,
+            },
+            Self::Stagger { left } => Self::Stagger {
+                left: left - seconds,
+            },
+            Self::Fed { left } => Self::Fed {
+                left: left - seconds,
+            },
         }
     }
 }
@@ -141,7 +177,10 @@ enum Part {
 pub fn plugin(app: &mut App) {
     app.add_systems(Update, think.in_set(Step::Think))
         .add_systems(Update, shamble.in_set(Step::Move))
-        .add_systems(Update, (animate, show_feelings, leave_when_fed).in_set(Step::Show));
+        .add_systems(
+            Update,
+            (animate, show_feelings, leave_when_fed).in_set(Step::Show),
+        );
 }
 
 pub fn spawn(commands: &mut Commands, gallery: &Gallery, villager: Villager, at: Vec2) {
@@ -166,11 +205,18 @@ pub fn spawn(commands: &mut Commands, gallery: &Gallery, villager: Villager, at:
         ))
         .with_children(|hungry| {
             hungry
-                .spawn((Transform::from_scale(Vec3::splat(size)), Visibility::default()))
+                .spawn((
+                    Transform::from_scale(Vec3::splat(size)),
+                    Visibility::default(),
+                ))
                 .with_children(|scaled| {
                     scaled.spawn(Rig::default()).with_children(|rig| {
                         for (part, picture, depth) in parts {
-                            rig.spawn((part, picture.sprite(), Transform::from_xyz(0.0, 40.0, depth)));
+                            rig.spawn((
+                                part,
+                                picture.sprite(),
+                                Transform::from_xyz(0.0, 40.0, depth),
+                            ));
                         }
                     });
                 });
@@ -186,7 +232,11 @@ fn think(
     let (target, mochi) = *mochi;
     for (mut hungry, transform) in &mut crowd {
         let to_mochi = (target.translation - transform.translation).truncate();
-        let visible_offset = if mochi.is_fainted() { Vec2::splat(f32::MAX) } else { to_mochi };
+        let visible_offset = if mochi.is_fainted() {
+            Vec2::splat(f32::MAX)
+        } else {
+            to_mochi
+        };
         let previous = hungry.mood;
         hungry.think(visible_offset, time.delta_secs());
         let has_noticed = previous == Mood::Wander && hungry.mood == Mood::Chase;
@@ -233,7 +283,10 @@ fn animate(
     mut parts: Query<(&Part, &mut Transform)>,
 ) {
     for (entity, mut rig, children) in &mut rigs {
-        let Some(hungry) = parents.iter_ancestors(entity).find_map(|ancestor| crowd.get(ancestor).ok()) else {
+        let Some(hungry) = parents
+            .iter_ancestors(entity)
+            .find_map(|ancestor| crowd.get(ancestor).ok())
+        else {
             continue;
         };
         rig.facing = hungry.facing;
@@ -264,7 +317,9 @@ fn shambling(part: Part, hungry: &Hungry, now: f32) -> Pose {
     };
     match part {
         Part::Head => Pose::at(sway * 3.0, 73.0 + sway.abs() * 3.0).turned(sway * 7.0),
-        Part::Jaw => Pose::at(3.0 + sway * 3.0, 51.0 + (now * 5.0).sin() * 2.0).turned(-5.0 + sway * 5.0),
+        Part::Jaw => {
+            Pose::at(3.0 + sway * 3.0, 51.0 + (now * 5.0).sin() * 2.0).turned(-5.0 + sway * 5.0)
+        }
         Part::Body => Pose::at(0.0, 28.0).turned(sway * 4.0),
         Part::FrontHand => Pose::at(33.0, 44.0 + (now * 4.0).sin() * 4.0).turned(8.0),
         Part::BackHand => Pose::at(27.0, 36.0 + (now * 4.0 + 1.5).sin() * 4.0).turned(-6.0),
@@ -277,7 +332,9 @@ fn gaping(part: Part, now: f32) -> Pose {
     let tremble = (now * 60.0).sin() * 1.6;
     match part {
         Part::Head => Pose::at(-13.0 + tremble, 82.0).turned(27.0),
-        Part::Jaw => Pose::at(-2.0 + tremble, 45.0).turned(-17.0).scaled(vec2(1.05, 1.25)),
+        Part::Jaw => Pose::at(-2.0 + tremble, 45.0)
+            .turned(-17.0)
+            .scaled(vec2(1.05, 1.25)),
         Part::Body => Pose::at(-5.0, 28.0).turned(12.0),
         Part::FrontHand => Pose::at(12.0, 72.0).turned(65.0),
         Part::BackHand => Pose::at(-26.0, 70.0).turned(95.0),
@@ -342,13 +399,18 @@ fn show_feelings(
     mut parts: Query<(Entity, &Part, &mut Sprite)>,
 ) {
     for (entity, part, mut sprite) in &mut parts {
-        let Some(hungry) = parents.iter_ancestors(entity).find_map(|ancestor| crowd.get(ancestor).ok()) else {
+        let Some(hungry) = parents
+            .iter_ancestors(entity)
+            .find_map(|ancestor| crowd.get(ancestor).ok())
+        else {
             continue;
         };
         sprite.color = match hungry.mood {
             Mood::Stagger { left } if left > STAGGER_SECONDS * 0.6 => Color::srgb(4.0, 4.0, 4.0),
             Mood::Windup { .. } => Color::srgb(1.25, 0.82, 0.72),
-            Mood::Fed { left } => Color::WHITE.with_alpha((left / FED_SECONDS * 2.0).clamp(0.0, 1.0)),
+            Mood::Fed { left } => {
+                Color::WHITE.with_alpha((left / FED_SECONDS * 2.0).clamp(0.0, 1.0))
+            }
             _ => Color::WHITE,
         };
         if hungry.is_fed() && *part == Part::Head {
@@ -366,7 +428,9 @@ fn leave_when_fed(
         let is_gone = matches!(hungry.mood, Mood::Fed { left } if left <= 0.0);
         let has_fallen = transform.translation.y < -600.0;
         if is_gone || has_fallen {
-            bursts.write(Burst::Steam(transform.translation.truncate() + Vec2::Y * 50.0));
+            bursts.write(Burst::Steam(
+                transform.translation.truncate() + Vec2::Y * 50.0,
+            ));
             commands.entity(entity).despawn();
         }
     }

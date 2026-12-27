@@ -11,7 +11,8 @@ const SHEET_FOLDER: &str = "target/art";
 fn main() -> anyhow::Result<()> {
     fs::create_dir_all(SHEET_FOLDER).context("creating the art sheet folder")?;
     save(&scene(), "scene")?;
-    save(&items(), "items")
+    save(&items(), "items")?;
+    save(&icon(), "icon")
 }
 
 fn save(canvas: &Canvas, name: &str) -> anyhow::Result<()> {
@@ -139,4 +140,16 @@ fn items() -> Canvas {
         sheet.stamp(canvas, position, 0.0);
     }
     sheet
+}
+
+fn icon() -> Canvas {
+    let mut canvas = Canvas::centered(256.0, 256.0);
+    let tile = ninja::art::Shape::rounded_rect((0.0, 0.0), (210.0, 210.0), 48.0);
+    canvas.toon(&tile, 0x54c5ee);
+    let art = MochiArt::paint();
+    canvas.enlarged(1.75, |canvas| {
+        canvas.stamp(&art.head, (4.0, 4.0), 0.0);
+        canvas.stamp(&art.eyes_fierce, (20.0, 6.0), 0.0);
+    });
+    canvas
 }

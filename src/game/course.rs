@@ -84,7 +84,11 @@ impl Course {
 
     pub fn naruto_row(self, offset: f32, height: f32, count: usize) -> Self {
         (0..count).fold(self, |course, index| {
-            course.with_raised(Thing::Naruto, offset + index as f32 * NARUTO_SPACING, height)
+            course.with_raised(
+                Thing::Naruto,
+                offset + index as f32 * NARUTO_SPACING,
+                height,
+            )
         })
     }
 
@@ -93,7 +97,11 @@ impl Course {
         (0..count).fold(self, |course, index| {
             let progress = index as f32 / last;
             let lift = 4.0 * progress * (1.0 - progress) * 70.0;
-            course.with_raised(Thing::Naruto, offset + index as f32 * NARUTO_SPACING, height + lift)
+            course.with_raised(
+                Thing::Naruto,
+                offset + index as f32 * NARUTO_SPACING,
+                height + lift,
+            )
         })
     }
 }

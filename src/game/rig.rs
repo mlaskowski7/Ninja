@@ -14,7 +14,10 @@ pub struct Rig {
 
 impl Default for Rig {
     fn default() -> Self {
-        Self { facing: 1.0, squash: Vec2::ONE }
+        Self {
+            facing: 1.0,
+            squash: Vec2::ONE,
+        }
     }
 }
 
@@ -27,7 +30,11 @@ pub struct Pose {
 
 impl Pose {
     pub fn at(x: f32, y: f32) -> Self {
-        Self { offset: vec2(x, y), degrees: 0.0, scale: Vec2::ONE }
+        Self {
+            offset: vec2(x, y),
+            degrees: 0.0,
+            scale: Vec2::ONE,
+        }
     }
 
     pub fn turned(self, degrees: f32) -> Self {
@@ -57,7 +64,8 @@ pub fn plugin(app: &mut App) {
 
 fn stretch_rigs(time: Res<Time>, mut rigs: Query<(&mut Rig, &mut Transform)>) {
     for (mut rig, mut transform) in &mut rigs {
-        rig.squash.smooth_nudge(&Vec2::ONE, SQUASH_RECOVERY, time.delta_secs());
+        rig.squash
+            .smooth_nudge(&Vec2::ONE, SQUASH_RECOVERY, time.delta_secs());
         transform.scale = vec3(rig.facing * rig.squash.x, rig.squash.y, 1.0);
     }
 }

@@ -82,7 +82,10 @@ fn collect(
     let reach = body.area(transform.translation.truncate());
     for (entity, pickup, place) in &pickups {
         let spot = place.translation.truncate();
-        if Rect::from_center_size(spot, PICKUP_SIZE).intersect(reach).is_empty() {
+        if Rect::from_center_size(spot, PICKUP_SIZE)
+            .intersect(reach)
+            .is_empty()
+        {
             continue;
         }
         match pickup {
@@ -116,7 +119,10 @@ fn stumble(
     let reach = body.area(transform.translation.truncate());
     for (hazard, place) in &hazards {
         let spot = place.translation.truncate();
-        if !Rect::from_center_size(spot, hazard.size).intersect(reach).is_empty() {
+        if !Rect::from_center_size(spot, hazard.size)
+            .intersect(reach)
+            .is_empty()
+        {
             bumps.write(Bump { from: spot });
         }
     }
@@ -170,7 +176,10 @@ fn arrive(
     mut screen: ResMut<NextState<Screen>>,
 ) {
     journey.seconds += time.delta_secs();
-    if finish.iter().any(|gate| mochi.translation.x >= gate.translation.x) {
+    if finish
+        .iter()
+        .any(|gate| mochi.translation.x >= gate.translation.x)
+    {
         screen.set(Screen::Delivered);
     }
 }

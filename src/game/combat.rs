@@ -58,7 +58,11 @@ fn draw_crescent(
     mut swing: ResMut<Swing>,
 ) {
     let (entity, mochi) = *player;
-    let Action::Slashing { elapsed, swing: index } = mochi.action else {
+    let Action::Slashing {
+        elapsed,
+        swing: index,
+    } = mochi.action
+    else {
         swing.previous_elapsed = f32::MAX;
         return;
     };
@@ -72,7 +76,9 @@ fn draw_crescent(
     let size = if index == FINISHER { 1.25 } else { 1.0 };
     let direction = if index == 1 { -1.0 } else { 1.0 };
     commands.entity(entity).with_child((
-        Crescent { left: CRESCENT_SECONDS },
+        Crescent {
+            left: CRESCENT_SECONDS,
+        },
         gallery.items.slash.sprite(),
         Transform::from_xyz(mochi.facing * 34.0, 40.0, 2.0)
             .with_rotation(Quat::from_rotation_z(f32::to_radians(tilt * mochi.facing)))
@@ -91,13 +97,21 @@ fn slash(
     mut sounds: MessageWriter<Sound>,
 ) {
     let (mochi, transform) = *player;
-    let Action::Slashing { elapsed, swing: index } = mochi.action else { return };
+    let Action::Slashing {
+        elapsed,
+        swing: index,
+    } = mochi.action
+    else {
+        return;
+    };
     if !(SLASH_ACTIVE_FROM..SLASH_ACTIVE_UNTIL.min(SLASH_SECONDS)).contains(&elapsed) {
         return;
     }
     let reach = slash_area(transform.translation.truncate(), mochi.facing);
     for (entity, hungry, body, place) in &crowd {
-        let is_touched = !reach.intersect(body.area(place.translation.truncate())).is_empty();
+        let is_touched = !reach
+            .intersect(body.area(place.translation.truncate()))
+            .is_empty();
         if is_touched && !hungry.is_fed() && !swing.already_struck.contains(&entity) {
             swing.already_struck.push(entity);
             let strength = if index == FINISHER { 1.7 } else { 1.0 };
@@ -119,7 +133,10 @@ fn slash(
 }
 
 fn slash_area(feet: Vec2, facing: f32) -> Rect {
-    Rect::from_center_size(feet + vec2(facing * SLASH_REACH.x * 0.45, 44.0), SLASH_REACH)
+    Rect::from_center_size(
+        feet + vec2(facing * SLASH_REACH.x * 0.45, 44.0),
+        SLASH_REACH,
+    )
 }
 
 fn bite(
@@ -133,10 +150,15 @@ fn bite(
     }
     let target = body.area(transform.translation.truncate());
     let biter = crowd.iter().find(|(hungry, teeth, place)| {
-        hungry.is_biting() && !target.intersect(teeth.area(place.translation.truncate())).is_empty()
+        hungry.is_biting()
+            && !target
+                .intersect(teeth.area(place.translation.truncate()))
+                .is_empty()
     });
     if let Some((_, _, place)) = biter {
-        bumps.write(Bump { from: place.translation.truncate() });
+        bumps.write(Bump {
+            from: place.translation.truncate(),
+        });
     }
 }
 
@@ -154,8 +176,14 @@ fn serve_villagers(
         };
         hungry.feed(serving.portion);
         body.velocity = serving.push;
-        bursts.write(Burst::Sparks(transform.translation.truncate() + Vec2::Y * 50.0));
-        sounds.write(if hungry.is_fed() { Sound::Fed } else { Sound::Hit });
+        bursts.write(Burst::Sparks(
+            transform.translation.truncate() + Vec2::Y * 50.0,
+        ));
+        sounds.write(if hungry.is_fed() {
+            Sound::Fed
+        } else {
+            Sound::Hit
+        });
         stop.freeze(if hungry.is_fed() { 0.1 } else { 0.055 });
         shake.jolt(if hungry.is_fed() { 0.5 } else { 0.32 });
     }
@@ -179,7 +207,11 @@ fn bump_mochi(
         body.is_grounded = false;
         stop.freeze(0.12);
         shake.jolt(0.75);
-        sounds.write(if mochi.is_fainted() { Sound::Fail } else { Sound::Hurt });
+        sounds.write(if mochi.is_fainted() {
+            Sound::Fail
+        } else {
+            Sound::Hurt
+        });
     }
 }
 

@@ -22,17 +22,29 @@ struct Link {
 
 pub fn plugin(app: &mut App) {
     app.add_systems(OnEnter(Screen::Playing), tie_scarf)
-        .add_systems(Update, (flutter, lay_links).chain().in_set(Step::Show).run_if(in_state(Screen::Playing)));
+        .add_systems(
+            Update,
+            (flutter, lay_links)
+                .chain()
+                .in_set(Step::Show)
+                .run_if(in_state(Screen::Playing)),
+        );
 }
 
 fn tie_scarf(mut commands: Commands, gallery: Res<Gallery>) {
     commands.spawn((
-        Scarf { points: [Vec2::ZERO; LINKS], previous: [Vec2::ZERO; LINKS] },
+        Scarf {
+            points: [Vec2::ZERO; LINKS],
+            previous: [Vec2::ZERO; LINKS],
+        },
         DespawnOnExit(Screen::Playing),
     ));
     for index in 0..LINKS {
         let width = 1.0 - index as f32 / LINKS as f32 * 0.3;
-        for (picture, depth, size) in [(&gallery.mochi.scarf_shadow, 9.0, 1.0), (&gallery.mochi.scarf_link, 9.1, 0.64)] {
+        for (picture, depth, size) in [
+            (&gallery.mochi.scarf_shadow, 9.0, 1.0),
+            (&gallery.mochi.scarf_link, 9.1, 0.64),
+        ] {
             commands.spawn((
                 Link { index },
                 picture.sprite(),
@@ -54,10 +66,15 @@ fn flutter(time: Res<Time>, mochi: Single<(&Transform, &Mochi)>, mut scarf: Sing
         points.fill(knot);
         previous.fill(knot);
     }
-    for index in 1..LINKS {
-        let drift = (points[index] - previous[index]) * DRAG;
-        previous[index] = points[index];
-        points[index] += drift + push * (1.0 + index as f32 * 0.12);
+    for (index, (point, last)) in points
+        .iter_mut()
+        .zip(previous.iter_mut())
+        .enumerate()
+        .skip(1)
+    {
+        let drift = (*point - *last) * DRAG;
+        *last = *point;
+        *point += drift + push * (1.0 + index as f32 * 0.12);
     }
     points[0] = knot;
     for index in 1..LINKS {

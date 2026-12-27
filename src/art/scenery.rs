@@ -255,15 +255,15 @@ fn leaf_spray(canvas: &mut Canvas, base: (f32, f32), side: f32, tint: u32) {
 fn foreground() -> Canvas {
     let mut canvas = layer();
     let mut rng = SmallRng::seed_from_u64(5);
-    for clump in 0..5 {
-        let x = clump as f32 * SCENERY_WIDTH / 5.0 + rng.random_range(-70.0..70.0);
+    for clump in 0..3 {
+        let x = clump as f32 * SCENERY_WIDTH / 3.0 + rng.random_range(-70.0..70.0);
         wrapped(&mut canvas, x, SCENERY_HEIGHT, |canvas| {
             for (degrees, length) in [
-                (-62.0, 95.0),
-                (-34.0, 130.0),
-                (-6.0, 150.0),
-                (24.0, 125.0),
-                (55.0, 90.0),
+                (-62.0, 50.0),
+                (-34.0, 68.0),
+                (-6.0, 80.0),
+                (24.0, 64.0),
+                (55.0, 48.0),
             ] {
                 canvas.at((0.0, 0.0), degrees, |canvas| {
                     let blade = Shape::blob(&[

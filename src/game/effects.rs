@@ -52,7 +52,10 @@ pub fn plugin(app: &mut App) {
     app.init_resource::<Shake>()
         .init_resource::<HitStop>()
         .add_message::<Burst>()
-        .add_systems(Update, (apply_hit_stop, scatter_bursts, drift_motes).in_set(Step::Show));
+        .add_systems(
+            Update,
+            (apply_hit_stop, scatter_bursts, drift_motes).in_set(Step::Show),
+        );
 }
 
 fn apply_hit_stop(
@@ -88,14 +91,42 @@ struct Scatter {
     lifetime: f32,
 }
 
-const SPARKS: Scatter =
-    Scatter { count: 7, speed: 420.0, lift: 60.0, gravity: 700.0, size: (0.35, 0.9), growth: -1.6, lifetime: 0.4 };
-const STEAM: Scatter =
-    Scatter { count: 9, speed: 130.0, lift: 130.0, gravity: -60.0, size: (0.6, 1.2), growth: 0.5, lifetime: 0.8 };
-const DUST: Scatter =
-    Scatter { count: 4, speed: 90.0, lift: 40.0, gravity: 0.0, size: (0.2, 0.42), growth: 0.5, lifetime: 0.35 };
-const LEAVES: Scatter =
-    Scatter { count: 10, speed: 260.0, lift: 180.0, gravity: 500.0, size: (0.6, 1.1), growth: -0.3, lifetime: 0.9 };
+const SPARKS: Scatter = Scatter {
+    count: 7,
+    speed: 420.0,
+    lift: 60.0,
+    gravity: 700.0,
+    size: (0.35, 0.9),
+    growth: -1.6,
+    lifetime: 0.4,
+};
+const STEAM: Scatter = Scatter {
+    count: 9,
+    speed: 130.0,
+    lift: 130.0,
+    gravity: -60.0,
+    size: (0.6, 1.2),
+    growth: 0.5,
+    lifetime: 0.8,
+};
+const DUST: Scatter = Scatter {
+    count: 4,
+    speed: 90.0,
+    lift: 40.0,
+    gravity: 0.0,
+    size: (0.2, 0.42),
+    growth: 0.5,
+    lifetime: 0.35,
+};
+const LEAVES: Scatter = Scatter {
+    count: 10,
+    speed: 260.0,
+    lift: 180.0,
+    gravity: 500.0,
+    size: (0.6, 1.1),
+    growth: -0.3,
+    lifetime: 0.9,
+};
 
 fn scatter(commands: &mut Commands, picture: &Picture, at: Vec2, recipe: &Scatter) {
     let mut rng = rand::rng();
@@ -104,7 +135,8 @@ fn scatter(commands: &mut Commands, picture: &Picture, at: Vec2, recipe: &Scatte
         let size = rng.random_range(recipe.size.0..recipe.size.1);
         commands.spawn((
             Mote {
-                velocity: direction * recipe.speed * rng.random_range(0.4..1.0) + Vec2::Y * recipe.lift,
+                velocity: direction * recipe.speed * rng.random_range(0.4..1.0)
+                    + Vec2::Y * recipe.lift,
                 gravity: recipe.gravity,
                 spin: rng.random_range(-6.0..6.0),
                 growth: recipe.growth,
@@ -133,7 +165,8 @@ fn drift_motes(
         mote.velocity.y -= mote.gravity * seconds;
         transform.translation += (mote.velocity * seconds).extend(0.0);
         transform.rotate_z(mote.spin * seconds);
-        transform.scale = (transform.scale + Vec3::splat(mote.growth * seconds)).max(Vec3::splat(0.02));
+        transform.scale =
+            (transform.scale + Vec3::splat(mote.growth * seconds)).max(Vec3::splat(0.02));
         let fade = 1.0 - mote.age / mote.lifetime;
         sprite.color.set_alpha((fade * 2.0).min(1.0));
     }

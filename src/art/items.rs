@@ -24,6 +24,7 @@ pub struct ItemArt {
     pub steam: Canvas,
     pub leaf: Canvas,
     pub gate: Canvas,
+    pub sign: Canvas,
 }
 
 impl ItemArt {
@@ -43,6 +44,7 @@ impl ItemArt {
             steam: steam(),
             leaf: leaf(),
             gate: gate(),
+            sign: sign(),
         }
     }
 }
@@ -296,9 +298,15 @@ fn gate() -> Canvas {
     let mut canvas = Canvas::centered(290.0, 270.0);
     for x in [-84.0, 84.0] {
         canvas.toon(&Shape::rounded_rect((x, 18.0), (24.0, 230.0), 5.0), SCARF);
-        canvas.toon(&Shape::rounded_rect((x, 122.0), (36.0, 24.0), 5.0), 0x5b5570);
+        canvas.toon(
+            &Shape::rounded_rect((x, 122.0), (36.0, 24.0), 5.0),
+            0x5b5570,
+        );
     }
-    canvas.toon(&Shape::rounded_rect((0.0, -48.0), (216.0, 20.0), 5.0), SCARF);
+    canvas.toon(
+        &Shape::rounded_rect((0.0, -48.0), (216.0, 20.0), 5.0),
+        SCARF,
+    );
     canvas.toon(&Shape::rounded_rect((0.0, -68.0), (34.0, 40.0), 4.0), GOLD);
     let lintel = Shape::blob(&[
         (-132.0, -122.0),
@@ -313,5 +321,27 @@ fn gate() -> Canvas {
         (-124.0, -92.0),
     ]);
     canvas.toon(&lintel, SCARF);
+    canvas
+}
+
+fn sign() -> Canvas {
+    let mut canvas = Canvas::centered(300.0, 200.0);
+    canvas.toon(&Shape::rounded_rect((0.0, 48.0), (14.0, 100.0), 4.0), WOOD);
+    let board = Shape::blob(&[
+        (-132.0, -78.0),
+        (0.0, -82.0),
+        (132.0, -77.0),
+        (136.0, -36.0),
+        (131.0, 7.0),
+        (0.0, 11.0),
+        (-133.0, 6.0),
+        (-136.0, -36.0),
+    ]);
+    canvas.toon_with(&board, 0xe7a86b, |clip| {
+        for y in [-52.0, -22.0] {
+            let seam = Shape::curve(&[(-140.0, y), (0.0, y - 3.0), (140.0, y + 1.0)]);
+            clip.stroke(&seam, rgb(0xd08f55), 2.4);
+        }
+    });
     canvas
 }

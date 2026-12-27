@@ -29,7 +29,10 @@ pub(super) enum Part {
 }
 
 pub fn plugin(app: &mut App) {
-    app.add_systems(Update, (animate, look_around, blink_when_hurt).in_set(Step::Show));
+    app.add_systems(
+        Update,
+        (animate, look_around, blink_when_hurt).in_set(Step::Show),
+    );
 }
 
 pub fn spawn_rig(parent: &mut ChildSpawnerCommands, gallery: &Gallery) {
@@ -48,7 +51,11 @@ pub fn spawn_rig(parent: &mut ChildSpawnerCommands, gallery: &Gallery) {
         .spawn((MochiRig::default(), Rig::default()))
         .with_children(|rig| {
             for (part, picture, depth) in parts {
-                rig.spawn((part, picture.sprite(), Transform::from_xyz(0.0, 40.0, depth)));
+                rig.spawn((
+                    part,
+                    picture.sprite(),
+                    Transform::from_xyz(0.0, 40.0, depth),
+                ));
             }
         });
 }
@@ -74,7 +81,8 @@ fn animate(
     rig.facing = mochi.facing;
     let previous_stride = gait.stride;
     gait.stride += body.velocity.x.abs() * STRIDE_RATE * time.delta_secs();
-    if body.is_grounded && mochi.action == Action::Free && has_stepped(previous_stride, gait.stride) {
+    if body.is_grounded && mochi.action == Action::Free && has_stepped(previous_stride, gait.stride)
+    {
         sounds.write(Sound::Step);
     }
     let moment = Moment {
@@ -86,7 +94,17 @@ fn animate(
         now: time.elapsed_secs(),
     };
     for (part, mut transform) in &mut parts {
+        if *part == Part::Sword {
+            transform.translation.z = sword_depth(moment.action);
+        }
         pose(*part, &moment).settle(&mut transform, time.delta_secs());
+    }
+}
+
+fn sword_depth(action: Action) -> f32 {
+    match action {
+        Action::Slashing { .. } => 0.4,
+        _ => -0.6,
     }
 }
 
@@ -98,7 +116,9 @@ fn has_stepped(before: f32, after: f32) -> bool {
 fn pose(part: Part, moment: &Moment) -> Pose {
     match moment.action {
         Action::Sliding { .. } => sliding(part),
-        Action::Slashing { elapsed, swing } => slashing(part, elapsed / SLASH_SECONDS, swing, moment),
+        Action::Slashing { elapsed, swing } => {
+            slashing(part, elapsed / SLASH_SECONDS, swing, moment)
+        }
         Action::Throwing { .. } => throwing(part, moment),
         Action::Hurt { .. } => hurt(part),
         Action::Fainted { .. } => fainted(part),
@@ -113,8 +133,11 @@ fn running(part: Part, moment: &Moment) -> Pose {
     let bounce = (moment.stride * 2.0).sin().abs() * 5.0 * pace;
     let foot = |phase: f32, rest: f32| {
         let (sin, cos) = (moment.stride + phase).sin_cos();
-        Pose::at(rest * (1.0 - pace) + cos * 21.0 * pace, 8.0 + sin.max(0.0) * 17.0 * pace)
-            .turned(sin.max(0.0) * -28.0 * pace)
+        Pose::at(
+            rest * (1.0 - pace) + cos * 21.0 * pace,
+            8.0 + sin.max(0.0) * 17.0 * pace,
+        )
+        .turned(sin.max(0.0) * -28.0 * pace)
     };
     let swing = moment.stride.cos() * 15.0 * pace;
     match part {
@@ -221,7 +244,9 @@ fn look_around(
     let is_blinking = time.elapsed_secs() % BLINK_EVERY < BLINK_SECONDS;
     let eyes = match mochi.action {
         Action::Hurt { .. } | Action::Fainted { .. } => &art.eyes_hurt,
-        Action::Slashing { .. } | Action::Throwing { .. } | Action::Sliding { .. } => &art.eyes_fierce,
+        Action::Slashing { .. } | Action::Throwing { .. } | Action::Sliding { .. } => {
+            &art.eyes_fierce
+        }
         Action::Free if is_blinking => &art.eyes_blink,
         Action::Free => &art.eyes_open,
     };
@@ -233,6 +258,11 @@ fn look_around(
 }
 
 fn blink_when_hurt(mochi: Single<&Mochi>, mut rig: Single<&mut Visibility, With<MochiRig>>) {
-    let is_flickering = mochi.mercy > 0.0 && !mochi.is_fainted() && (mochi.mercy * 14.0).sin() < -0.2;
-    **rig = if is_flickering { Visibility::Hidden } else { Visibility::Inherited };
+    let is_flickering =
+        mochi.mercy > 0.0 && !mochi.is_fainted() && (mochi.mercy * 14.0).sin() < -0.2;
+    **rig = if is_flickering {
+        Visibility::Hidden
+    } else {
+        Visibility::Inherited
+    };
 }

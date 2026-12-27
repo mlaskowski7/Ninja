@@ -2,7 +2,7 @@ use bevy::audio::Volume;
 use bevy::prelude::*;
 use rand::Rng;
 
-use super::{Screen, Step};
+use super::{Presence, Screen, Step};
 
 const EFFECT_VOLUME: f32 = 0.7;
 const MUSIC_VOLUME: f32 = 0.4;
@@ -53,15 +53,36 @@ impl Sound {
 #[derive(Component, Debug)]
 struct Music;
 
-pub fn plugin(app: &mut App) {
-    app.add_message::<Sound>()
-        .add_systems(OnEnter(Screen::Title), |commands: Commands, assets: Res<AssetServer>, music: Query<Entity, With<Music>>| {
-            change_music(commands, assets, music, "music_title");
-        })
-        .add_systems(OnEnter(Screen::Playing), |commands: Commands, assets: Res<AssetServer>, music: Query<Entity, With<Music>>| {
-            change_music(commands, assets, music, "music_forest");
-        })
-        .add_systems(Update, play_sounds.in_set(Step::Show));
+pub struct SoundPlugin {
+    pub presence: Presence,
+}
+
+impl Plugin for SoundPlugin {
+    fn build(&self, app: &mut App) {
+        app.add_message::<Sound>();
+        if self.presence == Presence::Hidden {
+            return;
+        }
+        app.add_systems(OnEnter(Screen::Title), start_title_music)
+            .add_systems(OnEnter(Screen::Playing), start_forest_music)
+            .add_systems(Update, play_sounds.in_set(Step::Show));
+    }
+}
+
+fn start_title_music(
+    commands: Commands,
+    assets: Res<AssetServer>,
+    playing: Query<Entity, With<Music>>,
+) {
+    change_music(commands, assets, playing, "music_title");
+}
+
+fn start_forest_music(
+    commands: Commands,
+    assets: Res<AssetServer>,
+    playing: Query<Entity, With<Music>>,
+) {
+    change_music(commands, assets, playing, "music_forest");
 }
 
 fn change_music(

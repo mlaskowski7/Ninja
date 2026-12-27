@@ -126,7 +126,11 @@ impl Mochi {
         self.sticky -= seconds;
         self.jump_buffer -= seconds;
         self.combo_timeout -= seconds;
-        self.coyote = if is_grounded { COYOTE_SECONDS } else { self.coyote - seconds };
+        self.coyote = if is_grounded {
+            COYOTE_SECONDS
+        } else {
+            self.coyote - seconds
+        };
         if is_grounded {
             self.has_air_jump = true;
         }
@@ -154,7 +158,10 @@ impl Mochi {
     }
 
     fn start_slash(&mut self) {
-        self.action = Action::Slashing { elapsed: 0.0, swing: self.next_swing };
+        self.action = Action::Slashing {
+            elapsed: 0.0,
+            swing: self.next_swing,
+        };
         self.next_swing = (self.next_swing + 1) % COMBO_LENGTH;
         self.combo_timeout = COMBO_WINDOW;
     }
@@ -174,13 +181,21 @@ impl Action {
         let advance = |elapsed: f32, limit: f32| Some(elapsed + seconds).filter(|now| *now < limit);
         let next = match self {
             Self::Free => None,
-            Self::Sliding { elapsed } => advance(elapsed, SLIDE_SECONDS).map(|elapsed| Self::Sliding { elapsed }),
+            Self::Sliding { elapsed } => {
+                advance(elapsed, SLIDE_SECONDS).map(|elapsed| Self::Sliding { elapsed })
+            }
             Self::Slashing { elapsed, swing } => {
                 advance(elapsed, SLASH_SECONDS).map(|elapsed| Self::Slashing { elapsed, swing })
             }
-            Self::Throwing { elapsed } => advance(elapsed, THROW_SECONDS).map(|elapsed| Self::Throwing { elapsed }),
-            Self::Hurt { elapsed } => advance(elapsed, HURT_SECONDS).map(|elapsed| Self::Hurt { elapsed }),
-            Self::Fainted { elapsed } => Some(Self::Fainted { elapsed: elapsed + seconds }),
+            Self::Throwing { elapsed } => {
+                advance(elapsed, THROW_SECONDS).map(|elapsed| Self::Throwing { elapsed })
+            }
+            Self::Hurt { elapsed } => {
+                advance(elapsed, HURT_SECONDS).map(|elapsed| Self::Hurt { elapsed })
+            }
+            Self::Fainted { elapsed } => Some(Self::Fainted {
+                elapsed: elapsed + seconds,
+            }),
         };
         next.unwrap_or(Self::Free)
     }
@@ -207,13 +222,22 @@ fn choose_action(
 
     let is_sliding = matches!(mochi.action, Action::Sliding { .. });
     if was_sliding && !is_sliding && !has_headroom(feet, &solids) {
-        mochi.action = Action::Sliding { elapsed: SLIDE_SECONDS * 0.6 };
+        mochi.action = Action::Sliding {
+            elapsed: SLIDE_SECONDS * 0.6,
+        };
     }
     if mochi.is_in_control() {
         if controls.direction != 0.0 && !is_sliding {
             mochi.facing = controls.direction.signum();
         }
-        start_requested_action(&mut mochi, &controls, body.is_grounded, feet, &mut throws, &mut sounds);
+        start_requested_action(
+            &mut mochi,
+            &controls,
+            body.is_grounded,
+            feet,
+            &mut throws,
+            &mut sounds,
+        );
     }
     body.size.y = match mochi.action {
         Action::Sliding { .. } => SLIDING_HEIGHT,
@@ -229,7 +253,8 @@ fn start_requested_action(
     throws: &mut MessageWriter<ThrowChopsticks>,
     sounds: &mut MessageWriter<Sound>,
 ) {
-    let is_swinging = matches!(mochi.action, Action::Slashing { elapsed, .. } if elapsed < SLASH_SECONDS * 0.7);
+    let is_swinging =
+        matches!(mochi.action, Action::Slashing { elapsed, .. } if elapsed < SLASH_SECONDS * 0.7);
     if controls.slash && !is_swinging {
         mochi.start_slash();
         sounds.write(Sound::Slash);
@@ -238,14 +263,20 @@ fn start_requested_action(
         sounds.write(Sound::Slide);
     } else if controls.throw && mochi.has_chopsticks && mochi.action == Action::Free {
         mochi.action = Action::Throwing { elapsed: 0.0 };
-        throws.write(ThrowChopsticks { from: feet + vec2(mochi.facing * 26.0, 38.0), facing: mochi.facing });
+        throws.write(ThrowChopsticks {
+            from: feet + vec2(mochi.facing * 26.0, 38.0),
+            facing: mochi.facing,
+        });
         sounds.write(Sound::Throw);
     }
 }
 
 fn has_headroom(feet: Vec2, solids: &Solids) -> bool {
     let standing = Mochi::body().area(feet + Vec2::Y);
-    solids.0.iter().all(|solid| solid.area.intersect(standing).is_empty())
+    solids
+        .0
+        .iter()
+        .all(|solid| solid.area.intersect(standing).is_empty())
 }
 
 fn leap(
@@ -262,7 +293,9 @@ fn leap(
     if !mochi.is_in_control() {
         return;
     }
-    let Some(leap) = mochi.take_leap() else { return };
+    let Some(leap) = mochi.take_leap() else {
+        return;
+    };
     body.velocity.y = match leap {
         Leap::Ground => JUMP_SPEED,
         Leap::Air => AIR_JUMP_SPEED,
@@ -287,7 +320,11 @@ fn travel(
     let (mochi, mut body, mut transform) = player.into_inner();
     let seconds = time.delta_secs().min(1.0 / 30.0);
     if mochi.is_in_control() {
-        let grip = if body.is_grounded { GROUND_GRIP } else { AIR_GRIP };
+        let grip = if body.is_grounded {
+            GROUND_GRIP
+        } else {
+            AIR_GRIP
+        };
         let target = mochi.target_speed(controls.direction);
         body.velocity.x.smooth_nudge(&target, grip, seconds);
     } else if body.is_grounded {
@@ -322,7 +359,10 @@ mod tests {
     use super::*;
 
     fn airborne_mochi() -> Mochi {
-        Mochi { jump_buffer: JUMP_BUFFER_SECONDS, ..Mochi::default() }
+        Mochi {
+            jump_buffer: JUMP_BUFFER_SECONDS,
+            ..Mochi::default()
+        }
     }
 
     #[test]
@@ -361,7 +401,10 @@ mod tests {
 
     #[test]
     fn last_onigiri_lost_makes_mochi_faint() {
-        let mut mochi = Mochi { onigiri: 1, ..Mochi::default() };
+        let mut mochi = Mochi {
+            onigiri: 1,
+            ..Mochi::default()
+        };
         mochi.take_hit();
         assert!(mochi.is_fainted());
         assert!(!mochi.is_vulnerable());

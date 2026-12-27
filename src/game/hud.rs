@@ -35,13 +35,25 @@ pub fn plugin(app: &mut App) {
 
 fn spawn_hud(mut commands: Commands, gallery: Res<Gallery>) {
     commands
-        .spawn((Hud, Transform::default(), Visibility::default(), DespawnOnExit(Screen::Playing)))
+        .spawn((
+            Hud,
+            Transform::default(),
+            Visibility::default(),
+            DespawnOnExit(Screen::Playing),
+        ))
         .with_children(|hud| {
             for index in 0..MAX_ONIGIRI {
                 let x = 42.0 + f32::from(index) * 44.0;
-                hud.spawn((Onigiri(index), gallery.items.onigiri.sprite(), Transform::from_xyz(x, -40.0, 0.0)));
+                hud.spawn((
+                    Onigiri(index),
+                    gallery.items.onigiri.sprite(),
+                    Transform::from_xyz(x, -40.0, 0.0),
+                ));
             }
-            hud.spawn((gallery.items.naruto.sprite(), Transform::from_xyz(42.0, -88.0, 0.0)));
+            hud.spawn((
+                gallery.items.naruto.sprite(),
+                Transform::from_xyz(42.0, -88.0, 0.0),
+            ));
             hud.spawn((NarutoCount, label("0", 27.0, vec3(96.0, -88.0, 0.0))));
         });
 }
@@ -61,7 +73,11 @@ fn show_onigiri(
     mut icons: Query<(&Onigiri, &mut Sprite)>,
 ) {
     for (icon, mut sprite) in &mut icons {
-        let picture = if icon.0 < mochi.onigiri { &gallery.items.onigiri } else { &gallery.items.onigiri_eaten };
+        let picture = if icon.0 < mochi.onigiri {
+            &gallery.items.onigiri
+        } else {
+            &gallery.items.onigiri_eaten
+        };
         if sprite.image != *picture.image() {
             sprite.image = picture.image().clone();
         }
@@ -95,7 +111,10 @@ fn toggle_pause(
         commands
             .spawn((
                 PauseCard,
-                Sprite::from_color(Color::srgba(0.16, 0.1, 0.24, 0.6), vec2(4000.0, VIEW_HEIGHT * 1.5)),
+                Sprite::from_color(
+                    Color::srgba(0.16, 0.1, 0.24, 0.6),
+                    vec2(4000.0, VIEW_HEIGHT * 1.5),
+                ),
                 Transform::from_translation(gaze.0.extend(95.0)),
                 DespawnOnExit(Screen::Playing),
             ))

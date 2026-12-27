@@ -13,7 +13,7 @@ fn stroll_out_of_the_village(course: Course) -> Course {
     course
         .ground(1500.0)
         .with(Thing::NoodleStand, 170.0)
-        .with(Thing::Sign("Arrows or A D to run\nSpace to jump"), 420.0)
+        .with(Thing::Sign("Arrows or A D to run\nSpace to jump"), 440.0)
         .naruto_row(560.0, 40.0, 5)
         .with(Thing::Sawhorse, 900.0)
         .naruto_arc(810.0, 110.0, 5)
@@ -36,7 +36,7 @@ fn first_leaps(course: Course) -> Course {
         .with(Thing::Hungry(Kid), 690.0)
         .gap(270.0)
         .ground(520.0)
-        .with(Thing::Sign("Jump again in the air"), -330.0)
+        .with(Thing::Sign("Jump again in the air"), -370.0)
         .naruto_arc(-250.0, 150.0, 6)
         .with(Thing::StickyBush, 330.0)
         .with(Thing::Onigiri, 440.0)
@@ -49,7 +49,7 @@ fn chopstick_grove(course: Course) -> Course {
         .ground(1700.0)
         .with(Thing::NoodleStand, 200.0)
         .with(Thing::ChopstickBundle, 480.0)
-        .with(Thing::Sign("K or C to throw\nchopsticks"), 480.0)
+        .with(Thing::Sign("K or C to throw\nchopsticks"), 640.0)
         .with(Thing::Hungry(Grandpa), 860.0)
         .with(Thing::Hungry(Granny), 960.0)
         .ledge(1060.0, 130.0, 260.0)
@@ -104,7 +104,9 @@ mod tests {
             let is_reachable = course.solids.iter().any(|from| {
                 let gap = solid.area.min.x - from.area.max.x;
                 let climb = solid.area.max.y - from.area.max.y;
-                from.area.min.x < solid.area.min.x && gap <= DOUBLE_JUMP_REACH && climb <= DOUBLE_JUMP_HEIGHT
+                from.area.min.x < solid.area.min.x
+                    && gap <= DOUBLE_JUMP_REACH
+                    && climb <= DOUBLE_JUMP_HEIGHT
             });
             assert!(is_reachable, "nothing leads to {:?}", solid.area);
         }
@@ -114,7 +116,10 @@ mod tests {
     fn walkers_and_stands_rest_on_solid_ground() {
         let course = bamboo_road();
         let grounded = course.placements.iter().filter(|placement| {
-            matches!(placement.thing, Thing::Hungry(_) | Thing::NoodleStand | Thing::Sawhorse | Thing::Finish)
+            matches!(
+                placement.thing,
+                Thing::Hungry(_) | Thing::NoodleStand | Thing::Sawhorse | Thing::Finish
+            )
         });
         for placement in grounded {
             let has_floor = course.solids.iter().any(|solid| {

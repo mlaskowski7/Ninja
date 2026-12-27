@@ -7,7 +7,6 @@ description = "A cartoon ninja platformer about stolen soup"
 publish = false
 
 [dependencies]
-anyhow = "1"
 bevy = { version = "0.20.1", default-features = false, features = [
     "2d_bevy_render",
     "bevy_audio",
@@ -21,6 +20,9 @@ bevy = { version = "0.20.1", default-features = false, features = [
 ] }
 rand = { version = "0.9", features = ["small_rng"] }
 tiny-skia = "0.12"
+
+[dev-dependencies]
+anyhow = "1"
 
 [lints.rust]
 unsafe_code = "forbid"

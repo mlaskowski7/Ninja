@@ -20,7 +20,11 @@ impl Picture {
             .map(|pixel| pixel.demultiply())
             .flat_map(|color| [color.red(), color.green(), color.blue(), color.alpha()])
             .collect();
-        let size = Extent3d { width: pixmap.width(), height: pixmap.height(), depth_or_array_layers: 1 };
+        let size = Extent3d {
+            width: pixmap.width(),
+            height: pixmap.height(),
+            depth_or_array_layers: 1,
+        };
         let image = Image::new(
             size,
             TextureDimension::D2,
@@ -35,7 +39,11 @@ impl Picture {
     }
 
     pub fn sprite(&self) -> Sprite {
-        Sprite { image: self.image.clone(), custom_size: Some(self.size), ..default() }
+        Sprite {
+            image: self.image.clone(),
+            custom_size: Some(self.size),
+            ..default()
+        }
     }
 
     pub fn image(&self) -> &Handle<Image> {
@@ -68,7 +76,7 @@ pictures!(MochiPictures from MochiArt {
 pictures!(HungryPictures from HungryArt { head, fed_head, jaw, body, hand, foot });
 pictures!(ItemPictures from ItemArt {
     chopsticks, naruto, onigiri, onigiri_eaten, noodle_stand, lantern_glow, sticky_bush,
-    sawhorse, log, slash, spark, steam, leaf, gate,
+    sawhorse, log, slash, spark, steam, leaf, gate, sign,
 });
 pictures!(SceneryPictures from SceneryArt { sky, mountains, hills, grove, foreground });
 
@@ -91,7 +99,12 @@ impl FromWorld for Gallery {
         let mut images = world.resource_mut::<Assets<Image>>();
         let hungry = Villager::ALL
             .into_iter()
-            .map(|villager| (villager, HungryPictures::develop(&HungryArt::paint(villager), &mut images)))
+            .map(|villager| {
+                (
+                    villager,
+                    HungryPictures::develop(&HungryArt::paint(villager), &mut images),
+                )
+            })
             .collect();
         Self {
             mochi: MochiPictures::develop(&MochiArt::paint(), &mut images),

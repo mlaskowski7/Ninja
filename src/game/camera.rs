@@ -31,7 +31,9 @@ fn open_eye(mut commands: Commands) {
     commands.spawn((
         Camera2d,
         Projection::Orthographic(OrthographicProjection {
-            scaling_mode: ScalingMode::FixedVertical { viewport_height: VIEW_HEIGHT },
+            scaling_mode: ScalingMode::FixedVertical {
+                viewport_height: VIEW_HEIGHT,
+            },
             ..OrthographicProjection::default_2d()
         }),
     ));
@@ -62,10 +64,15 @@ fn follow_mochi(
         ahead.clamp(half_width, (course.length() - half_width).max(half_width)),
         RESTING_HEIGHT + (transform.translation.y - 40.0).max(0.0) * 0.6,
     );
-    gaze.0.smooth_nudge(&target, FOLLOW_SHARPNESS, time.delta_secs());
+    gaze.0
+        .smooth_nudge(&target, FOLLOW_SHARPNESS, time.delta_secs());
 }
 
-fn aim_camera(gaze: Res<Gaze>, shake: Res<Shake>, mut camera: Single<&mut Transform, With<Camera2d>>) {
+fn aim_camera(
+    gaze: Res<Gaze>,
+    shake: Res<Shake>,
+    mut camera: Single<&mut Transform, With<Camera2d>>,
+) {
     let offset = shake.offset() * SHAKE_REACH;
     camera.translation.x = gaze.0.x + offset.x;
     camera.translation.y = gaze.0.y + offset.y;
