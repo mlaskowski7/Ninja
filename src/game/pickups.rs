@@ -1,6 +1,7 @@
 use bevy::prelude::*;
 
 use super::body::Body;
+use super::chapter::Chapter;
 use super::combat::Bump;
 use super::effects::Burst;
 use super::hero::{Hero, MAX_ONIGIRI};
@@ -193,6 +194,7 @@ fn arrive(
     mut journey: ResMut<Journey>,
     hero: Single<&Transform, With<Hero>>,
     finish: Query<&Transform, With<Finish>>,
+    chapter: Res<Chapter>,
     mut tale: ResMut<Tale>,
     mut screen: ResMut<NextState<Screen>>,
 ) {
@@ -201,7 +203,7 @@ fn arrive(
         .iter()
         .any(|gate| hero.translation.x >= gate.translation.x)
     {
-        *tale = Tale::epilogue();
+        *tale = Tale::ending(*chapter);
         screen.set(Screen::Story);
     }
 }

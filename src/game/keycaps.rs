@@ -89,6 +89,12 @@ fn pin_caps(gaze: Res<Gaze>, mut row: Single<&mut Transform, With<CapRow>>) {
     row.translation = vec3(gaze.0.x, bottom + CAPS_RISE, CAPS_DEPTH);
 }
 
+pub fn cursor_spot(window: &Window, projection: &Projection, camera: &Transform) -> Option<Vec2> {
+    let cursor = window.cursor_position()?;
+    let from_center = (cursor / window.size() - 0.5) * vec2(2.0, -2.0);
+    Some(camera.translation.truncate() + from_center * half_view(projection))
+}
+
 pub fn click_caps(
     mouse: Res<ButtonInput<MouseButton>>,
     clock: Res<Time<Virtual>>,
@@ -100,12 +106,10 @@ pub fn click_caps(
     if !mouse.pressed(MouseButton::Left) {
         return;
     }
-    let Some(cursor) = window.cursor_position() else {
+    let (projection, camera) = *view;
+    let Some(spot) = cursor_spot(&window, projection, camera) else {
         return;
     };
-    let (projection, camera) = *view;
-    let from_center = (cursor / window.size() - 0.5) * vec2(2.0, -2.0);
-    let spot = camera.translation.truncate() + from_center * half_view(projection);
     let clicked = caps.iter().find(|(cap, place)| {
         let is_usable = !clock.is_paused() || matches!(cap.deed, Deed::Pause | Deed::Quit);
         is_usable && Rect::from_center_size(place.translation().truncate(), cap.size).contains(spot)
@@ -118,7 +122,7 @@ pub fn click_caps(
     }
 }
 
-fn click_onwards(mouse: Res<ButtonInput<MouseButton>>, mut controls: ResMut<Controls>) {
+pub fn click_onwards(mouse: Res<ButtonInput<MouseButton>>, mut controls: ResMut<Controls>) {
     controls.confirm |= mouse.just_pressed(MouseButton::Left);
 }
 

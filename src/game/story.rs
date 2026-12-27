@@ -4,9 +4,10 @@ use super::camera::Gaze;
 use super::cast::{
     Speaker, script, spawn_fed_villager, spawn_ninja_figure, spawn_ninja_shadow, spawn_portrait,
 };
+use super::chapter::Chapter;
 use super::controls::Controls;
 use super::gallery::Gallery;
-use super::script::{Actor, EPILOGUE, Light, Line, PROLOGUE, Prop, Scene};
+use super::script::{Actor, Light, Line, Prop, Scene};
 use super::sound::Sound;
 use super::text::{handwriting, label};
 use super::{Screen, Step};
@@ -29,21 +30,25 @@ pub struct Tale {
 
 impl Default for Tale {
     fn default() -> Self {
-        Self {
-            lines: PROLOGUE,
-            page: 0,
-            letters: 0.0,
-            next: Screen::Playing,
-        }
+        Self::opening(Chapter::default())
     }
 }
 
 impl Tale {
-    pub fn epilogue() -> Self {
+    pub fn opening(chapter: Chapter) -> Self {
+        Self::told(chapter.opening(), Screen::Playing)
+    }
+
+    pub fn ending(chapter: Chapter) -> Self {
+        Self::told(chapter.ending(), Screen::Delivered)
+    }
+
+    fn told(lines: &'static [Line], next: Screen) -> Self {
         Self {
-            lines: EPILOGUE,
-            next: Screen::Delivered,
-            ..Self::default()
+            lines,
+            page: 0,
+            letters: 0.0,
+            next,
         }
     }
 
@@ -95,7 +100,6 @@ struct Swaying {
 
 pub fn plugin(app: &mut App) {
     app.init_resource::<Tale>()
-        .add_systems(OnEnter(Screen::Title), open_prologue)
         .add_systems(OnEnter(Screen::Story), show_card)
         .add_systems(
             Update,
@@ -104,10 +108,6 @@ pub fn plugin(app: &mut App) {
                 .in_set(Step::Show)
                 .run_if(in_state(Screen::Story)),
         );
-}
-
-fn open_prologue(mut tale: ResMut<Tale>) {
-    *tale = Tale::default();
 }
 
 fn show_card(mut commands: Commands, gallery: Res<Gallery>, gaze: Res<Gaze>, tale: Res<Tale>) {
@@ -248,8 +248,8 @@ mod tests {
 
     #[test]
     fn last_page_closes_the_tale() {
-        let mut tale = Tale::epilogue();
-        tale.page = EPILOGUE.len() - 1;
+        let mut tale = Tale::ending(Chapter::BambooRoad);
+        tale.page = tale.lines.len() - 1;
         tale.letters = f32::MAX;
         assert_eq!(tale.turn_page(), Page::Closed);
     }

@@ -1,4 +1,5 @@
 pub mod body;
+pub mod chapter;
 pub mod controls;
 pub mod course;
 pub mod foe;
@@ -6,20 +7,24 @@ pub mod gallery;
 pub mod hero;
 pub mod hungry;
 pub mod pickups;
+pub mod toys;
 
 mod arena;
 mod backdrop;
 mod camera;
 mod cast;
 mod chapter_one;
+mod chapter_two;
 mod chat;
 mod combat;
+mod courier;
 mod effects;
 mod gramps;
-mod hero_rig;
 mod hud;
 mod keycaps;
+mod parcel;
 mod projectiles;
+mod puppet;
 mod rig;
 mod scarf;
 mod script;
@@ -27,16 +32,16 @@ mod sound;
 mod stage;
 mod stampede;
 mod story;
+mod suzu;
 mod tea_break;
 mod text;
 mod title;
-mod toys;
 mod whispers;
 
 use bevy::prelude::*;
 use bevy::render::pipelined_rendering::PipelinedRenderingPlugin;
 
-pub use chapter_one::bamboo_road;
+use chapter::Chapter;
 
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Hash, States)]
 pub enum Screen {
@@ -91,6 +96,7 @@ impl Plugin for GamePlugin {
                 .disable::<PipelinedRenderingPlugin>(),
         )
         .init_state::<Screen>()
+        .init_resource::<Chapter>()
         .configure_sets(
             Update,
             (
@@ -122,6 +128,9 @@ impl Plugin for GamePlugin {
             arena::plugin,
             gramps::plugin,
             stampede::plugin,
+            courier::plugin,
+            parcel::plugin,
+            suzu::plugin,
             keycaps::plugin,
             tea_break::plugin,
             toys::plugin,
@@ -130,7 +139,7 @@ impl Plugin for GamePlugin {
         .add_plugins((
             stage::plugin,
             hero::plugin,
-            hero_rig::plugin,
+            puppet::plugin,
             scarf::plugin,
             hungry::plugin,
             projectiles::plugin,

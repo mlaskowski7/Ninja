@@ -1,10 +1,10 @@
 use super::cast::Speaker;
-use super::cast::Speaker::{Auntie, BigGramps, Hero, Narrator};
+use super::cast::Speaker::{Auntie, BigGramps, Hero, Narrator, Suzu};
 use crate::art::Villager;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Light {
-    Day,
+    Clear,
     Night,
 }
 
@@ -53,7 +53,7 @@ const fn line(speaker: Speaker, words: &'static str, scene: Scene) -> Line {
 }
 
 const FEAST: Scene = Scene {
-    light: Light::Day,
+    light: Light::Clear,
     props: &[
         prop(Actor::Fed(Villager::Grandpa), -330.0, 1.9),
         prop(Actor::Fed(Villager::Kid), -190.0, 1.4),
@@ -73,7 +73,7 @@ const EMPTY_KITCHEN: Scene = Scene {
     props: &[prop(Actor::Stand, -60.0, 1.7)],
 };
 const SHOP: Scene = Scene {
-    light: Light::Day,
+    light: Light::Clear,
     props: &[
         prop(Actor::Stand, -290.0, 1.9),
         prop(Actor::Auntie, -60.0, 1.7),
@@ -88,7 +88,7 @@ const MEMORY: Scene = Scene {
     ],
 };
 const AFTER_THE_QUEUE: Scene = Scene {
-    light: Light::Day,
+    light: Light::Clear,
     props: &[
         prop(Actor::Hero, -260.0, 2.0),
         prop(Actor::BigGramps, 210.0, -3.2),
@@ -167,4 +167,94 @@ pub const EPILOGUE: &[Line] = &[
         "He? So somebody is making her do this...\nHold on, Suzu. I am coming.",
         ROAD_AHEAD,
     ),
+];
+
+const NIGHT_ARRIVAL: Scene = Scene {
+    light: Light::Clear,
+    props: &[prop(Actor::Hero, -200.0, 2.2)],
+};
+const CHILDHOOD: Scene = Scene {
+    light: Light::Clear,
+    props: &[
+        prop(Actor::Hero, -190.0, 1.4),
+        prop(Actor::Suzu, 120.0, 1.5),
+    ],
+};
+const REUNION: Scene = Scene {
+    light: Light::Clear,
+    props: &[
+        prop(Actor::Hero, -190.0, 2.1),
+        prop(Actor::Suzu, 190.0, -2.1),
+    ],
+};
+const STOLEN_POT: Scene = Scene {
+    light: Light::Night,
+    props: &[prop(Actor::Pot, 0.0, 1.8)],
+};
+const TOGETHER: Scene = Scene {
+    light: Light::Clear,
+    props: &[
+        prop(Actor::Hero, -110.0, 2.2),
+        prop(Actor::Suzu, 130.0, 2.2),
+    ],
+};
+
+pub const INTO_TOWN: &[Line] = &[
+    line(
+        Narrator,
+        "Lantern Town never sleeps. Tonight it smells of fireworks,\nburnt sugar... and very old soup.",
+        NIGHT_ARRIVAL,
+    ),
+    line(
+        Hero,
+        "That is our broth. She went over the roofs.\nOf course she did.",
+        NIGHT_ARRIVAL,
+    ),
+    line(
+        Narrator,
+        "Every summer {hero} and Suzu raced across these roofs.\nSuzu always won, and always waited at the end.",
+        CHILDHOOD,
+    ),
+    line(
+        Narrator,
+        "Then one summer she came home in shiny shoes,\nand she did not wait any more.",
+        CHILDHOOD,
+    ),
+    line(
+        Hero,
+        "I am not racing you tonight, Suzu.\nI am catching you.",
+        NIGHT_ARRIVAL,
+    ),
+];
+
+pub const SISTERS_TRUTH: &[Line] = &[
+    line(Suzu, "You got fast.", REUNION),
+    line(
+        Hero,
+        "You cried all the way from Nabe.\nThat slows people down. What is going on?",
+        REUNION,
+    ),
+    line(
+        Suzu,
+        "Shogun Kurogane owns the Express. He eats and eats,\nand nothing tastes of anything any more.",
+        STOLEN_POT,
+    ),
+    line(
+        Suzu,
+        "He swore to boil our whole valley for broth unless\nI brought him the pot. I thought I was saving you.",
+        STOLEN_POT,
+    ),
+    line(Hero, "You could have asked me for help.", REUNION),
+    line(
+        Suzu,
+        "You stopped running, remember?\nI thought there was nobody left to ask.",
+        REUNION,
+    ),
+    line(Hero, "There is now. Where is it?", REUNION),
+    line(
+        Suzu,
+        "In the Steam Keep, already on his stove.\nHe serves it at sunrise.",
+        TOGETHER,
+    ),
+    line(Hero, "Then we run. Together this time.", TOGETHER),
 ];

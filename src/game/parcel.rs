@@ -1,0 +1,133 @@
+use bevy::prelude::*;
+
+use super::body::{Body, Solids};
+use super::combat::{Serve, slash_area};
+use super::effects::{Burst, HitStop};
+use super::foe::Foe;
+use super::gallery::Gallery;
+use super::hero::{Action, Hero};
+use super::pickups::Hazard;
+use super::projectiles::hits_wall;
+use super::sound::Sound;
+use super::whispers::Whisper;
+use super::{Screen, Step};
+
+const SPEED: f32 = 430.0;
+const RETURN_SPEED: f32 = 900.0;
+const FLIGHT_SECONDS: f32 = 2.6;
+const SIZE: Vec2 = vec2(36.0, 34.0);
+const RETURNED_PORTION: u8 = 2;
+const SLASH_WINDOW: f32 = 0.2;
+
+#[derive(Component, Debug)]
+pub struct Parcel {
+    velocity: Vec2,
+    left: f32,
+    is_returned: bool,
+}
+
+pub fn plugin(app: &mut App) {
+    app.add_systems(Update, fly.in_set(Step::Move)).add_systems(
+        Update,
+        (return_to_sender, deliver)
+            .chain()
+            .before(super::combat::serve_foes)
+            .in_set(Step::Fight),
+    );
+}
+
+pub fn throw(commands: &mut Commands, gallery: &Gallery, from: Vec2, target: Vec2) {
+    let aim = (target - from).normalize_or(Vec2::NEG_X);
+    commands.spawn((
+        Parcel {
+            velocity: aim * SPEED,
+            left: FLIGHT_SECONDS,
+            is_returned: false,
+        },
+        Hazard { size: SIZE },
+        gallery.town.parcel.sprite(),
+        Transform::from_translation(from.extend(12.0)),
+        DespawnOnExit(Screen::Playing),
+    ));
+}
+
+fn fly(
+    mut commands: Commands,
+    time: Res<Time>,
+    solids: Res<Solids>,
+    mut parcels: Query<(Entity, &mut Parcel, &mut Transform)>,
+    mut bursts: MessageWriter<Burst>,
+) {
+    for (entity, mut parcel, mut transform) in &mut parcels {
+        parcel.left -= time.delta_secs();
+        transform.translation += (parcel.velocity * time.delta_secs()).extend(0.0);
+        transform.rotate_z(-parcel.velocity.x.signum() * 7.0 * time.delta_secs());
+        let spot = transform.translation.truncate();
+        if parcel.left <= 0.0 || hits_wall(Rect::from_center_size(spot, SIZE * 0.6), &solids) {
+            bursts.write(Burst::Dust(spot));
+            commands.entity(entity).despawn();
+        }
+    }
+}
+
+fn return_to_sender(
+    mut commands: Commands,
+    player: Single<(&Hero, &Transform)>,
+    mut parcels: Query<(Entity, &mut Parcel, &Transform)>,
+    mut stop: ResMut<HitStop>,
+    mut bursts: MessageWriter<Burst>,
+    mut sounds: MessageWriter<Sound>,
+    mut whispers: MessageWriter<Whisper>,
+) {
+    let (hero, transform) = *player;
+    if !matches!(hero.action, Action::Slashing { elapsed, .. } if elapsed < SLASH_WINDOW) {
+        return;
+    }
+    let reach = slash_area(transform.translation.truncate(), hero.facing);
+    for (entity, mut parcel, place) in &mut parcels {
+        let spot = place.translation.truncate();
+        let is_struck = !reach
+            .intersect(Rect::from_center_size(spot, SIZE))
+            .is_empty();
+        if parcel.is_returned || !is_struck {
+            continue;
+        }
+        parcel.is_returned = true;
+        parcel.velocity = -parcel.velocity.normalize() * RETURN_SPEED;
+        parcel.left = FLIGHT_SECONDS;
+        commands.entity(entity).remove::<Hazard>();
+        stop.freeze(0.06);
+        bursts.write(Burst::Sparks(spot));
+        sounds.write(Sound::Return);
+        whispers.write(Whisper {
+            words: "Return to sender!",
+            at: spot + Vec2::Y * 50.0,
+            seconds: 0.9,
+        });
+    }
+}
+
+fn deliver(
+    mut commands: Commands,
+    parcels: Query<(Entity, &Parcel, &Transform)>,
+    crowd: Query<(Entity, &Foe, &Body, &Transform)>,
+    mut servings: MessageWriter<Serve>,
+) {
+    for (entity, parcel, place) in parcels.iter().filter(|(_, parcel, _)| parcel.is_returned) {
+        let area = Rect::from_center_size(place.translation.truncate(), SIZE);
+        let receiver = crowd.iter().find(|(_, foe, body, stand)| {
+            !foe.is_fed()
+                && !area
+                    .intersect(body.area(stand.translation.truncate()))
+                    .is_empty()
+        });
+        if let Some((foe, ..)) = receiver {
+            servings.write(Serve {
+                foe,
+                portion: RETURNED_PORTION,
+                push: vec2(parcel.velocity.x.signum() * 240.0, 160.0),
+            });
+            commands.entity(entity).despawn();
+        }
+    }
+}

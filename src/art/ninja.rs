@@ -14,6 +14,11 @@ impl Outfit {
         trim: HOOD_DARK,
         scarf: SCARF,
     };
+    pub const COURIER: Self = Self {
+        cloth: 0x4a5578,
+        trim: 0x262b45,
+        scarf: GOLD,
+    };
     pub const SUZU: Self = Self {
         cloth: 0x2fb3a6,
         trim: 0x14606b,

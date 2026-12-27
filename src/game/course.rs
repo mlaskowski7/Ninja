@@ -25,6 +25,9 @@ pub enum Thing {
     Sign(&'static str),
     Chat(Speaker, &'static str),
     Suzu(&'static str),
+    Courier,
+    Firework,
+    SuzuFight,
     Finish,
 }
 

@@ -291,7 +291,7 @@ fn has_headroom(feet: Vec2, solids: &Solids) -> bool {
 fn leap(
     controls: Res<Controls>,
     player: Single<(&mut Hero, &mut Body, &Transform)>,
-    mut rig: Single<&mut Rig, With<super::hero_rig::HeroRig>>,
+    mut rig: Single<&mut Rig, With<super::puppet::HeroPuppet>>,
     mut bursts: MessageWriter<Burst>,
     mut sounds: MessageWriter<Sound>,
 ) {
@@ -322,7 +322,7 @@ fn travel(
     controls: Res<Controls>,
     solids: Res<Solids>,
     player: Single<(&Hero, &mut Body, &mut Transform)>,
-    mut rig: Single<&mut Rig, With<super::hero_rig::HeroRig>>,
+    mut rig: Single<&mut Rig, With<super::puppet::HeroPuppet>>,
     mut bursts: MessageWriter<Burst>,
     mut sounds: MessageWriter<Sound>,
 ) {

@@ -2,6 +2,7 @@ use bevy::audio::Volume;
 use bevy::prelude::*;
 use rand::Rng;
 
+use super::chapter::Chapter;
 use super::{Presence, Screen, Step};
 
 const EFFECT_VOLUME: f32 = 0.7;
@@ -28,6 +29,8 @@ pub enum Sound {
     Alert,
     Slam,
     Dash,
+    Return,
+    Firework,
 }
 
 #[derive(Message, Debug, Clone, Copy, PartialEq, Eq)]
@@ -39,10 +42,10 @@ pub enum Tune {
 }
 
 impl Tune {
-    fn track(self) -> &'static str {
+    fn track(self, chapter: Chapter) -> &'static str {
         match self {
             Self::Title => "music_title",
-            Self::Level => "music_forest",
+            Self::Level => chapter.track(),
             Self::Stampede => "music_keep",
             Self::Boss => "music_boss",
         }
@@ -71,6 +74,8 @@ impl Sound {
             Self::Alert => &["alert"],
             Self::Slam => &["slam"],
             Self::Dash => &["dash"],
+            Self::Return => &["deflect"],
+            Self::Firework => &["shot"],
         }
     }
 }
@@ -104,6 +109,7 @@ fn request(tune: Tune) -> impl Fn(MessageWriter<Tune>) {
 fn change_music(
     mut commands: Commands,
     assets: Res<AssetServer>,
+    chapter: Res<Chapter>,
     mut tunes: MessageReader<Tune>,
     playing: Query<Entity, With<Music>>,
 ) {
@@ -115,7 +121,7 @@ fn change_music(
     }
     commands.spawn((
         Music,
-        AudioPlayer::new(assets.load(format!("audio/{}.wav", tune.track()))),
+        AudioPlayer::new(assets.load(format!("audio/{}.wav", tune.track(*chapter)))),
         PlaybackSettings::LOOP.with_volume(Volume::Linear(MUSIC_VOLUME)),
     ));
 }

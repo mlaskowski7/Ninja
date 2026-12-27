@@ -6,12 +6,14 @@ use bevy::prelude::*;
 use bevy::render::render_resource::TextureFormat;
 use bevy::render::view::screenshot::{Screenshot, save_to_disk};
 use ninja::game::body::{Body, Solid, SolidKind, Solids};
+use ninja::game::chapter::Chapter;
 use ninja::game::controls::{Controls, read_controls};
 use ninja::game::course::{Course, Thing};
 use ninja::game::foe::Foe;
 use ninja::game::hero::Hero;
 use ninja::game::hungry::{Hungry, Mood};
 use ninja::game::pickups::{Hazard, Journey};
+use ninja::game::toys::Firework;
 use ninja::game::{GamePlugin, Presence, Screen, Step};
 
 const PHOTO_EVERY_SECONDS: f32 = 1.7;
@@ -21,6 +23,7 @@ const TEA_AFTER_SECONDS: f32 = 2.0;
 const TEA_SECONDS: f32 = 8.0;
 const RESULTS_SECONDS: f32 = 1.5;
 const PATIENCE_SECONDS: f32 = 75.0;
+const BOSS_SIGHT: f32 = 800.0;
 const BOSS_REACH: f32 = 330.0;
 
 #[derive(Resource)]
@@ -31,6 +34,9 @@ enum Scene {
     Level,
     Stampede,
     Boss,
+    Lanterns,
+    Fireworks,
+    Suzu,
     TeaBreak,
 }
 
@@ -39,6 +45,9 @@ impl Scene {
         match env::args().nth(1).as_deref() {
             Some("stampede") => Self::Stampede,
             Some("boss") => Self::Boss,
+            Some("lanterns") => Self::Lanterns,
+            Some("fireworks") => Self::Fireworks,
+            Some("suzu") => Self::Suzu,
             Some("tea") => Self::TeaBreak,
             _ => Self::Level,
         }
@@ -49,13 +58,25 @@ impl Scene {
             Self::Level => "target/playtest/level",
             Self::Stampede => "target/playtest/stampede",
             Self::Boss => "target/playtest/boss",
+            Self::Lanterns => "target/playtest/lanterns",
+            Self::Fireworks => "target/playtest/fireworks",
+            Self::Suzu => "target/playtest/suzu",
             Self::TeaBreak => "target/playtest/tea",
+        }
+    }
+
+    fn chapter(self) -> Chapter {
+        match self {
+            Self::Lanterns | Self::Fireworks | Self::Suzu => Chapter::LanternNight,
+            _ => Chapter::BambooRoad,
         }
     }
 
     fn landmark(self) -> Option<Thing> {
         match self {
-            Self::Level | Self::TeaBreak => None,
+            Self::Level | Self::Lanterns | Self::TeaBreak => None,
+            Self::Fireworks => Some(Thing::Firework),
+            Self::Suzu => Some(Thing::SuzuFight),
             Self::Stampede => Some(Thing::Stampede),
             Self::Boss => Some(Thing::BigGramps),
         }
@@ -73,6 +94,7 @@ fn main() -> AppExit {
             presence: Presence::Hidden,
         })
         .insert_resource(scene)
+        .insert_resource(scene.chapter())
         .insert_resource(PhotoTimer(Timer::from_seconds(
             PHOTO_EVERY_SECONDS,
             TimerMode::Repeating,
@@ -189,7 +211,9 @@ fn stop_at_scene_end(
     let end = match *scene {
         Scene::Level => Thing::Stampede,
         Scene::Stampede => Thing::BigGramps,
-        Scene::Boss | Scene::TeaBreak => return,
+        Scene::Lanterns => Thing::Firework,
+        Scene::Fireworks => Thing::SuzuFight,
+        Scene::Boss | Scene::Suzu | Scene::TeaBreak => return,
     };
     let is_done =
         position_of(&course, end).is_some_and(|spot| player.translation.x > spot.x - 900.0);
@@ -205,6 +229,8 @@ fn play(
     player: Single<(&Hero, &Body, &Transform)>,
     crowd: Query<(&Foe, Option<&Hungry>, &Transform), With<Body>>,
     hazards: Query<(&Hazard, &Transform)>,
+    fireworks: Query<(&Firework, &Transform)>,
+    time: Res<Time>,
     mut controls: ResMut<Controls>,
 ) {
     let (hero, body, transform) = *player;
@@ -243,8 +269,23 @@ fn play(
         controls.direction = (place.translation.x - feet.x).signum();
         controls.slash = true;
     }
-    let boss = crowd.iter().find(|(foe, hungry, _)| {
+    let is_parcel_near = hazards.iter().any(|(hazard, place)| {
+        let gap = place.translation.truncate() - feet - Vec2::Y * 40.0;
+        hazard.size.x < 40.0 && hazard.size.x > 0.0 && gap.length() < 120.0
+    });
+    controls.slash |= is_parcel_near;
+    let is_firework_due = fireworks.iter().any(|(firework, place)| {
+        is_ahead(place.translation.x, 150.0)
+            && !is_ahead(place.translation.x, 60.0)
+            && firework.seconds_until_roar(time.elapsed_secs()) < 0.8
+    });
+    if is_firework_due && body.is_grounded {
+        controls.direction = 0.0;
+        controls.jump = false;
+    }
+    let boss = crowd.iter().find(|(foe, hungry, place)| {
         foe.is_steadfast()
+            && (place.translation.x - feet.x).abs() < BOSS_SIGHT
             && !foe.is_fed()
             && hungry.is_none_or(|hungry| hungry.mood != Mood::Asleep)
     });

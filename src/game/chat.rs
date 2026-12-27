@@ -74,12 +74,19 @@ fn overhear(
     open: Query<Entity, With<ChatBox>>,
     mut sounds: MessageWriter<Sound>,
 ) {
+    let mut latest: Option<(f32, Chat)> = None;
     for (entity, chat, place) in &chats {
-        if hero.translation.x < place.translation.x {
+        let x = place.translation.x;
+        if hero.translation.x < x {
             continue;
         }
         commands.entity(entity).despawn();
-        open_box(&mut commands, &gallery, *chat, &open);
+        if latest.is_none_or(|(latest_x, _)| x > latest_x) {
+            latest = Some((x, *chat));
+        }
+    }
+    if let Some((_, chat)) = latest {
+        open_box(&mut commands, &gallery, chat, &open);
         sounds.write(Sound::Confirm);
     }
 }

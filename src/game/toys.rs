@@ -1,20 +1,41 @@
 use bevy::prelude::*;
 
-use super::Step;
 use super::body::Body;
 use super::effects::Burst;
+use super::gallery::Gallery;
 use super::hero::Hero;
-use super::hero_rig::HeroRig;
+use super::pickups::Hazard;
+use super::puppet::HeroPuppet;
 use super::rig::Rig;
 use super::sound::Sound;
+use super::{Screen, Step};
 
 pub const DRUM_SIZE: Vec2 = vec2(96.0, 54.0);
 const DRUM_LIFT: f32 = 1080.0;
+const FIREWORK_CYCLE: f32 = 2.7;
+const QUIET_SECONDS: f32 = 1.9;
+const FIZZ_SECONDS: f32 = 0.6;
+const JET_SIZE: Vec2 = vec2(46.0, 210.0);
+const JET_RISE: f32 = 178.0;
+const EARSHOT: f32 = 700.0;
 const SWING_REACH: f32 = 0.36;
 const SWING_PACE: f32 = 1.9;
 
 #[derive(Component, Debug)]
 pub struct Drum;
+
+#[derive(Component, Debug)]
+pub struct Firework {
+    phase: f32,
+    is_roaring: bool,
+}
+
+impl Firework {
+    pub fn seconds_until_roar(&self, now: f32) -> f32 {
+        let moment = (now + self.phase).rem_euclid(FIREWORK_CYCLE);
+        (QUIET_SECONDS - moment).max(0.0)
+    }
+}
 
 #[derive(Component, Debug)]
 pub struct Pendulum {
@@ -23,7 +44,7 @@ pub struct Pendulum {
 }
 
 pub fn plugin(app: &mut App) {
-    app.add_systems(Update, (swing, bounce).in_set(Step::Move));
+    app.add_systems(Update, (swing, bounce, launch_fireworks).in_set(Step::Move));
 }
 
 fn swing(time: Res<Time>, mut pendulums: Query<(&Pendulum, &mut Transform)>) {
@@ -37,7 +58,7 @@ fn swing(time: Res<Time>, mut pendulums: Query<(&Pendulum, &mut Transform)>) {
 
 fn bounce(
     player: Single<(&mut Hero, &mut Body, &Transform)>,
-    mut rig: Single<&mut Rig, With<HeroRig>>,
+    mut rig: Single<&mut Rig, With<HeroPuppet>>,
     mut drums: Query<&mut Transform, (With<Drum>, Without<Hero>)>,
     time: Res<Time>,
     mut bursts: MessageWriter<Burst>,
@@ -57,5 +78,62 @@ fn bounce(
             sounds.write(Sound::Slam);
         }
         drum.scale.smooth_nudge(&Vec3::ONE, 9.0, time.delta_secs());
+    }
+}
+
+pub fn spawn_firework(commands: &mut Commands, gallery: &Gallery, at: Vec2) {
+    commands.spawn((
+        gallery.town.mortar.sprite(),
+        Transform::from_translation((at + Vec2::Y * 30.0).extend(3.6)),
+        DespawnOnExit(Screen::Playing),
+    ));
+    commands.spawn((
+        Firework {
+            phase: at.x * 0.0021,
+            is_roaring: false,
+        },
+        Hazard { size: Vec2::ZERO },
+        gallery.town.fountain.sprite(),
+        Transform::from_translation((at + Vec2::Y * JET_RISE).extend(3.5)),
+        Visibility::Hidden,
+        DespawnOnExit(Screen::Playing),
+    ));
+}
+
+fn launch_fireworks(
+    time: Res<Time>,
+    hero: Single<&Transform, With<Hero>>,
+    mut fireworks: Query<
+        (&mut Firework, &mut Hazard, &mut Transform, &mut Visibility),
+        Without<Hero>,
+    >,
+    mut bursts: MessageWriter<Burst>,
+    mut sounds: MessageWriter<Sound>,
+) {
+    let now = time.elapsed_secs();
+    for (mut firework, mut hazard, mut transform, mut visibility) in &mut fireworks {
+        let wait = firework.seconds_until_roar(now);
+        let muzzle = transform.translation.truncate() - Vec2::Y * (JET_RISE - 60.0);
+        let was_roaring = firework.is_roaring;
+        firework.is_roaring = wait == 0.0;
+        hazard.size = if firework.is_roaring {
+            JET_SIZE
+        } else {
+            Vec2::ZERO
+        };
+        *visibility = if firework.is_roaring {
+            Visibility::Inherited
+        } else {
+            Visibility::Hidden
+        };
+        transform.scale = vec3(1.0 + (now * 50.0).sin() * 0.1, 1.0, 1.0);
+        let is_near = (hero.translation.x - muzzle.x).abs() < EARSHOT;
+        if firework.is_roaring && !was_roaring && is_near {
+            sounds.write(Sound::Firework);
+        }
+        let fizzes = (0.0..FIZZ_SECONDS).contains(&wait) && !firework.is_roaring;
+        if fizzes && is_near && (wait * 10.0).fract() < time.delta_secs() * 10.0 {
+            bursts.write(Burst::Sparks(muzzle));
+        }
     }
 }

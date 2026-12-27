@@ -2,19 +2,40 @@ use bevy::prelude::*;
 
 use super::Step;
 use super::body::Body;
-use super::gallery::Gallery;
+use super::foe::Foe;
+use super::gallery::{Gallery, NinjaPictures, Picture};
 use super::hero::{Action, Hero, SLASH_SECONDS};
 use super::rig::{Pose, Rig};
 use super::sound::Sound;
 
 const STRIDE_RATE: f32 = 0.048;
+const FULL_PACE: f32 = 345.0;
+const FLASH_COLOR: Color = Color::srgb(4.0, 4.0, 4.0);
 const BLINK_EVERY: f32 = 3.1;
 const BLINK_SECONDS: f32 = 0.12;
 
-#[derive(Component, Debug, Default)]
-pub struct HeroRig {
+#[derive(Component, Debug)]
+#[require(Rig)]
+pub struct Puppet {
+    pub action: Action,
+    pub velocity: Vec2,
+    pub is_grounded: bool,
     stride: f32,
 }
+
+impl Default for Puppet {
+    fn default() -> Self {
+        Self {
+            action: Action::Free,
+            velocity: Vec2::ZERO,
+            is_grounded: true,
+            stride: 0.0,
+        }
+    }
+}
+
+#[derive(Component, Debug)]
+pub struct HeroPuppet;
 
 #[derive(Component, Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum Part {
@@ -31,12 +52,21 @@ pub(super) enum Part {
 pub fn plugin(app: &mut App) {
     app.add_systems(
         Update,
-        (animate, look_around, blink_when_hurt).in_set(Step::Show),
+        (
+            (follow_hero, animate).chain(),
+            look_around,
+            flash_when_fed,
+            blink_when_hurt,
+        )
+            .in_set(Step::Show),
     );
 }
 
-pub fn spawn_rig(parent: &mut ChildSpawnerCommands, gallery: &Gallery) {
-    let art = &gallery.hero;
+pub fn spawn_puppet(
+    parent: &mut ChildSpawnerCommands,
+    art: &NinjaPictures,
+    held: &Picture,
+) -> Entity {
     let parts = [
         (Part::BackHand, &art.hand, -0.4),
         (Part::BackFoot, &art.foot, -0.3),
@@ -44,11 +74,11 @@ pub fn spawn_rig(parent: &mut ChildSpawnerCommands, gallery: &Gallery) {
         (Part::Body, &art.body, 0.0),
         (Part::Head, &art.head, 0.2),
         (Part::Eyes, &art.eyes_open, 0.3),
-        (Part::Sword, &art.sword, 0.4),
+        (Part::Sword, held, 0.4),
         (Part::FrontHand, &art.hand, 0.5),
     ];
     parent
-        .spawn((HeroRig::default(), Rig::default()))
+        .spawn(Puppet::default())
         .with_children(|rig| {
             for (part, picture, depth) in parts {
                 rig.spawn((
@@ -57,7 +87,8 @@ pub fn spawn_rig(parent: &mut ChildSpawnerCommands, gallery: &Gallery) {
                     Transform::from_xyz(0.0, 40.0, depth),
                 ));
             }
-        });
+        })
+        .id()
 }
 
 struct Moment {
@@ -69,35 +100,58 @@ struct Moment {
     now: f32,
 }
 
-fn animate(
-    time: Res<Time>,
+fn follow_hero(
     player: Single<(&Hero, &Body)>,
-    rig: Single<(&mut HeroRig, &mut Rig)>,
-    mut parts: Query<(&Part, &mut Transform)>,
+    puppet: Single<(&mut Puppet, &mut Rig), With<HeroPuppet>>,
+    time: Res<Time>,
     mut sounds: MessageWriter<Sound>,
 ) {
     let (hero, body) = *player;
-    let (mut gait, mut rig) = rig.into_inner();
+    let (mut puppet, mut rig) = puppet.into_inner();
     rig.facing = hero.facing;
-    let previous_stride = gait.stride;
-    gait.stride += body.velocity.x.abs() * STRIDE_RATE * time.delta_secs();
-    if body.is_grounded && hero.action == Action::Free && has_stepped(previous_stride, gait.stride)
-    {
+    puppet.action = hero.action;
+    puppet.velocity = body.velocity;
+    puppet.is_grounded = body.is_grounded;
+    let next_stride = puppet.stride_after(time.delta_secs());
+    if body.is_grounded && hero.action == Action::Free && has_stepped(puppet.stride, next_stride) {
         sounds.write(Sound::Step);
     }
-    let moment = Moment {
-        action: hero.action,
-        stride: gait.stride,
-        pace: (body.velocity.x.abs() / 345.0).min(1.0),
-        climb: body.velocity.y,
-        is_grounded: body.is_grounded,
-        now: time.elapsed_secs(),
-    };
-    for (part, mut transform) in &mut parts {
-        if *part == Part::Sword {
-            transform.translation.z = sword_depth(moment.action);
+}
+
+fn animate(
+    time: Res<Time>,
+    mut puppets: Query<(&mut Puppet, &Children)>,
+    mut parts: Query<(&Part, &mut Transform)>,
+) {
+    for (mut puppet, children) in &mut puppets {
+        puppet.stride = puppet.stride_after(time.delta_secs());
+        let moment = puppet.moment(time.elapsed_secs());
+        for child in children {
+            let Ok((part, mut transform)) = parts.get_mut(*child) else {
+                continue;
+            };
+            if *part == Part::Sword {
+                transform.translation.z = sword_depth(moment.action);
+            }
+            pose(*part, &moment).settle(&mut transform, time.delta_secs());
         }
-        pose(*part, &moment).settle(&mut transform, time.delta_secs());
+    }
+}
+
+impl Puppet {
+    fn stride_after(&self, seconds: f32) -> f32 {
+        self.stride + self.velocity.x.abs() * STRIDE_RATE * seconds
+    }
+
+    fn moment(&self, now: f32) -> Moment {
+        Moment {
+            action: self.action,
+            stride: self.stride,
+            pace: (self.velocity.x.abs() / FULL_PACE).min(1.0),
+            climb: self.velocity.y,
+            is_grounded: self.is_grounded,
+            now,
+        }
     }
 }
 
@@ -237,29 +291,54 @@ fn fainted(part: Part) -> Pose {
 fn look_around(
     time: Res<Time>,
     gallery: Res<Gallery>,
-    hero: Single<&Hero>,
+    puppets: Query<(&Puppet, &Children)>,
     mut parts: Query<(&Part, &mut Sprite)>,
 ) {
     let art = &gallery.hero;
     let is_blinking = time.elapsed_secs() % BLINK_EVERY < BLINK_SECONDS;
-    let eyes = match hero.action {
-        Action::Hurt { .. } | Action::Fainted { .. } => &art.eyes_hurt,
-        Action::Slashing { .. } | Action::Throwing { .. } | Action::Sliding { .. } => {
-            &art.eyes_fierce
-        }
-        Action::Free if is_blinking => &art.eyes_blink,
-        Action::Free => &art.eyes_open,
-    };
-    for (part, mut sprite) in &mut parts {
-        if *part == Part::Eyes && sprite.image != *eyes.image() {
-            sprite.image = eyes.image().clone();
+    for (puppet, children) in &puppets {
+        let eyes = match puppet.action {
+            Action::Hurt { .. } | Action::Fainted { .. } => &art.eyes_hurt,
+            Action::Slashing { .. } | Action::Throwing { .. } | Action::Sliding { .. } => {
+                &art.eyes_fierce
+            }
+            Action::Free if is_blinking => &art.eyes_blink,
+            Action::Free => &art.eyes_open,
+        };
+        for child in children {
+            if let Ok((Part::Eyes, mut sprite)) = parts.get_mut(*child)
+                && sprite.image != *eyes.image()
+            {
+                sprite.image = eyes.image().clone();
+            }
         }
     }
 }
 
-fn blink_when_hurt(hero: Single<&Hero>, mut rig: Single<&mut Visibility, With<HeroRig>>) {
+fn flash_when_fed(
+    foes: Query<&Foe>,
+    puppets: Query<(&ChildOf, &Children), With<Puppet>>,
+    mut sprites: Query<&mut Sprite, With<Part>>,
+) {
+    for (owner, children) in &puppets {
+        let Ok(foe) = foes.get(owner.parent()) else {
+            continue;
+        };
+        for child in children {
+            if let Ok(mut sprite) = sprites.get_mut(*child) {
+                sprite.color = if foe.is_flashing() {
+                    FLASH_COLOR
+                } else {
+                    Color::WHITE
+                };
+            }
+        }
+    }
+}
+
+fn blink_when_hurt(hero: Single<&Hero>, mut puppet: Single<&mut Visibility, With<HeroPuppet>>) {
     let is_flickering = hero.mercy > 0.0 && !hero.is_fainted() && (hero.mercy * 14.0).sin() < -0.2;
-    **rig = if is_flickering {
+    **puppet = if is_flickering {
         Visibility::Hidden
     } else {
         Visibility::Inherited

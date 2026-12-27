@@ -83,7 +83,7 @@ fn fly(
     }
 }
 
-fn hits_wall(tip: Rect, solids: &Solids) -> bool {
+pub fn hits_wall(tip: Rect, solids: &Solids) -> bool {
     solids
         .0
         .iter()

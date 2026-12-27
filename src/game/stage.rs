@@ -3,7 +3,7 @@ use rand::rngs::SmallRng;
 use rand::{Rng, SeedableRng};
 
 use super::body::{Body, Solid, SolidKind, Solids};
-use super::chapter_one;
+use super::chapter::Chapter;
 use super::chat::Chat;
 use super::course::{Course, Placement, Thing};
 use super::effects::Burst;
@@ -12,9 +12,10 @@ use super::hero::{Action, Hero, MAX_ONIGIRI};
 use super::pickups::{
     Bobbing, Breakable, Finish, Hazard, Journey, NoodleStand, Pickup, StickyBush,
 };
+use super::puppet::{HeroPuppet, spawn_puppet};
 use super::text::label;
-use super::toys::{Drum, Pendulum};
-use super::{Screen, Step, chat, gramps, hero_rig, hungry, stampede};
+use super::toys::{Drum, Pendulum, spawn_firework};
+use super::{Screen, Step, chat, courier, gramps, hungry, stampede, suzu};
 use crate::art::{TERRAIN_MARGIN, TerrainStyle, paint_terrain};
 
 const START: Vec2 = vec2(110.0, 4.0);
@@ -40,13 +41,18 @@ pub fn plugin(app: &mut App) {
         );
 }
 
-fn build_stage(mut commands: Commands, gallery: Res<Gallery>, mut images: ResMut<Assets<Image>>) {
-    let course = chapter_one::bamboo_road();
+fn build_stage(
+    mut commands: Commands,
+    chapter: Res<Chapter>,
+    gallery: Res<Gallery>,
+    mut images: ResMut<Assets<Image>>,
+) {
+    let course = chapter.course();
     for solid in &course.solids {
-        let style = terrain_style(solid.area.min.x / course.length());
+        let style = chapter.terrain(solid.area.min.x / course.length());
         spawn_terrain(&mut commands, &mut images, solid, style);
         if solid.kind == SolidKind::Block {
-            scatter_decor(&mut commands, &gallery, &course, solid);
+            scatter_decor(&mut commands, &decor(&gallery, *chapter), &course, solid);
         }
     }
     for placement in &course.placements {
@@ -70,16 +76,6 @@ fn count_fish_cake(course: &Course) -> u32 {
     fish_cake.count() as u32
 }
 
-fn terrain_style(progress: f32) -> TerrainStyle {
-    if progress < 0.34 {
-        TerrainStyle::BAMBOO_ROAD
-    } else if progress < 0.74 {
-        TerrainStyle::GOLDEN_AFTERNOON
-    } else {
-        TerrainStyle::PURPLE_DUSK
-    }
-}
-
 fn is_crowded(course: &Course, x: f32) -> bool {
     course.placements.iter().any(|placement| {
         !matches!(
@@ -89,15 +85,32 @@ fn is_crowded(course: &Course, x: f32) -> bool {
     })
 }
 
-fn scatter_decor(commands: &mut Commands, gallery: &Gallery, course: &Course, solid: &Solid) {
-    let scenic = &gallery.scenic;
-    let choices = [
-        (&scenic.stone_lantern, 54.0),
-        (&scenic.boulder, 28.0),
-        (&scenic.flowers, 26.0),
-        (&scenic.bunting, 88.0),
-        (&scenic.flowers, 26.0),
-    ];
+fn decor(gallery: &Gallery, chapter: Chapter) -> [(&Picture, f32); 5] {
+    let (scenic, town) = (&gallery.scenic, &gallery.town);
+    match chapter {
+        Chapter::BambooRoad => [
+            (&scenic.stone_lantern, 54.0),
+            (&scenic.boulder, 28.0),
+            (&scenic.flowers, 26.0),
+            (&scenic.bunting, 88.0),
+            (&scenic.flowers, 26.0),
+        ],
+        Chapter::LanternNight => [
+            (&town.lamp, 104.0),
+            (&town.cat, 42.0),
+            (&town.chimney, 45.0),
+            (&town.laundry, 90.0),
+            (&town.lamp, 104.0),
+        ],
+    }
+}
+
+fn scatter_decor(
+    commands: &mut Commands,
+    choices: &[(&Picture, f32)],
+    course: &Course,
+    solid: &Solid,
+) {
     let mut rng = SmallRng::seed_from_u64(u64::from(solid.area.max.x.to_bits()));
     let mut x = solid.area.min.x + rng.random_range(60.0..200.0);
     while x < solid.area.max.x - 170.0 {
@@ -146,7 +159,10 @@ fn spawn_hero(commands: &mut Commands, gallery: &Gallery) {
             Visibility::default(),
             DespawnOnExit(Screen::Playing),
         ))
-        .with_children(|parent| hero_rig::spawn_rig(parent, gallery));
+        .with_children(|parent| {
+            let puppet = spawn_puppet(parent, &gallery.hero, &gallery.hero.sword);
+            parent.commands().entity(puppet).insert(HeroPuppet);
+        });
 }
 
 fn spawn_thing(commands: &mut Commands, gallery: &Gallery, Placement { thing, at }: Placement) {
@@ -258,6 +274,9 @@ fn spawn_thing(commands: &mut Commands, gallery: &Gallery, Placement { thing, at
             ));
         }
         Thing::Suzu(words) => chat::spawn_cameo(commands, gallery, at, words),
+        Thing::Courier => courier::spawn(commands, gallery, at),
+        Thing::Firework => spawn_firework(commands, gallery, at),
+        Thing::SuzuFight => suzu::spawn(commands, gallery, at),
         Thing::Finish => {
             let entity = place(&items.gate, 129.0, -1.0);
             commands.entity(entity).insert(Finish);
