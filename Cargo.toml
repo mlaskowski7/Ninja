@@ -16,6 +16,7 @@ bevy = { version = "0.20.1", default-features = false, features = [
     "default_app",
     "multi_threaded",
     "std",
+    "system_font_discovery",
     "wav",
 ] }
 rand = { version = "0.9", features = ["small_rng"] }

@@ -23,6 +23,7 @@ pub struct ItemArt {
     pub spark: Canvas,
     pub steam: Canvas,
     pub leaf: Canvas,
+    pub gate: Canvas,
 }
 
 impl ItemArt {
@@ -41,6 +42,7 @@ impl ItemArt {
             spark: spark(),
             steam: steam(),
             leaf: leaf(),
+            gate: gate(),
         }
     }
 }
@@ -287,5 +289,29 @@ fn leaf() -> Canvas {
         rgb(0x5e9f45),
         1.4,
     );
+    canvas
+}
+
+fn gate() -> Canvas {
+    let mut canvas = Canvas::centered(290.0, 270.0);
+    for x in [-84.0, 84.0] {
+        canvas.toon(&Shape::rounded_rect((x, 18.0), (24.0, 230.0), 5.0), SCARF);
+        canvas.toon(&Shape::rounded_rect((x, 122.0), (36.0, 24.0), 5.0), 0x5b5570);
+    }
+    canvas.toon(&Shape::rounded_rect((0.0, -48.0), (216.0, 20.0), 5.0), SCARF);
+    canvas.toon(&Shape::rounded_rect((0.0, -68.0), (34.0, 40.0), 4.0), GOLD);
+    let lintel = Shape::blob(&[
+        (-132.0, -122.0),
+        (-60.0, -110.0),
+        (0.0, -108.0),
+        (60.0, -110.0),
+        (132.0, -122.0),
+        (124.0, -92.0),
+        (60.0, -86.0),
+        (0.0, -85.0),
+        (-60.0, -86.0),
+        (-124.0, -92.0),
+    ]);
+    canvas.toon(&lintel, SCARF);
     canvas
 }

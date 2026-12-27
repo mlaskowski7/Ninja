@@ -1,0 +1,403 @@
+use bevy::prelude::*;
+use rand::Rng;
+
+use super::body::{Body, Solid, Solids};
+use super::effects::Burst;
+use super::gallery::Gallery;
+use super::mochi::Mochi;
+use super::rig::{Pose, Rig};
+use super::sound::Sound;
+use super::{Screen, Step};
+use crate::art::Villager;
+
+const GRAVITY: f32 = 2400.0;
+const SIGHT: f32 = 420.0;
+const BITE_RANGE: f32 = 105.0;
+const WINDUP_SECONDS: f32 = 0.5;
+const LUNGE_SECONDS: f32 = 0.34;
+const RECOVER_SECONDS: f32 = 0.6;
+const STAGGER_SECONDS: f32 = 0.3;
+const FED_SECONDS: f32 = 0.75;
+const EDGE_PROBE: f32 = 26.0;
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum Mood {
+    Wander,
+    Chase,
+    Windup { left: f32 },
+    Lunge { left: f32 },
+    Recover { left: f32 },
+    Stagger { left: f32 },
+    Fed { left: f32 },
+}
+
+#[derive(Component, Debug)]
+pub struct Hungry {
+    villager: Villager,
+    pub mood: Mood,
+    pub facing: f32,
+    health: u8,
+    stride: f32,
+}
+
+struct Temperament {
+    health: u8,
+    walk: f32,
+    chase: f32,
+    lunge: f32,
+    size: f32,
+}
+
+fn temperament(villager: Villager) -> Temperament {
+    match villager {
+        Villager::Grandpa => Temperament { health: 3, walk: 38.0, chase: 85.0, lunge: 330.0, size: 1.0 },
+        Villager::Granny => Temperament { health: 2, walk: 46.0, chase: 110.0, lunge: 400.0, size: 0.95 },
+        Villager::Kid => Temperament { health: 1, walk: 70.0, chase: 190.0, lunge: 440.0, size: 0.74 },
+    }
+}
+
+impl Hungry {
+    pub fn new(villager: Villager) -> Self {
+        Self {
+            villager,
+            mood: Mood::Wander,
+            facing: -1.0,
+            health: temperament(villager).health,
+            stride: 0.0,
+        }
+    }
+
+    pub fn is_fed(&self) -> bool {
+        matches!(self.mood, Mood::Fed { .. })
+    }
+
+    pub fn is_biting(&self) -> bool {
+        matches!(self.mood, Mood::Lunge { .. })
+    }
+
+    pub fn feed(&mut self, portion: u8) {
+        self.health = self.health.saturating_sub(portion);
+        self.mood = if self.health == 0 {
+            Mood::Fed { left: FED_SECONDS }
+        } else {
+            Mood::Stagger { left: STAGGER_SECONDS }
+        };
+    }
+
+    fn think(&mut self, to_mochi: Vec2, seconds: f32) {
+        let distance = to_mochi.x.abs();
+        let can_see = distance < SIGHT && to_mochi.y.abs() < 170.0;
+        let can_bite = distance < BITE_RANGE && to_mochi.y.abs() < 80.0;
+        self.mood = match self.mood {
+            Mood::Wander if can_see => Mood::Chase,
+            Mood::Chase if can_bite => Mood::Windup { left: WINDUP_SECONDS },
+            Mood::Chase if distance > SIGHT * 1.5 => Mood::Wander,
+            Mood::Windup { left } if left <= 0.0 => Mood::Lunge { left: LUNGE_SECONDS },
+            Mood::Lunge { left } if left <= 0.0 => Mood::Recover { left: RECOVER_SECONDS },
+            Mood::Recover { left } | Mood::Stagger { left } if left <= 0.0 => Mood::Chase,
+            mood => mood.after(seconds),
+        };
+        if matches!(self.mood, Mood::Chase | Mood::Windup { .. }) && distance > 6.0 {
+            self.facing = to_mochi.x.signum();
+        }
+    }
+
+    fn speed(&self) -> Option<f32> {
+        let temperament = temperament(self.villager);
+        match self.mood {
+            Mood::Wander => Some(temperament.walk),
+            Mood::Chase => Some(temperament.chase),
+            Mood::Lunge { .. } => Some(temperament.lunge),
+            Mood::Windup { .. } | Mood::Recover { .. } | Mood::Fed { .. } => Some(0.0),
+            Mood::Stagger { .. } => None,
+        }
+    }
+}
+
+impl Mood {
+    fn after(self, seconds: f32) -> Self {
+        match self {
+            Self::Wander | Self::Chase => self,
+            Self::Windup { left } => Self::Windup { left: left - seconds },
+            Self::Lunge { left } => Self::Lunge { left: left - seconds },
+            Self::Recover { left } => Self::Recover { left: left - seconds },
+            Self::Stagger { left } => Self::Stagger { left: left - seconds },
+            Self::Fed { left } => Self::Fed { left: left - seconds },
+        }
+    }
+}
+
+#[derive(Component, Debug, Clone, Copy, PartialEq, Eq)]
+enum Part {
+    Head,
+    Jaw,
+    Body,
+    FrontHand,
+    BackHand,
+    FrontFoot,
+    BackFoot,
+}
+
+pub fn plugin(app: &mut App) {
+    app.add_systems(Update, think.in_set(Step::Think))
+        .add_systems(Update, shamble.in_set(Step::Move))
+        .add_systems(Update, (animate, show_feelings, leave_when_fed).in_set(Step::Show));
+}
+
+pub fn spawn(commands: &mut Commands, gallery: &Gallery, villager: Villager, at: Vec2) {
+    let art = gallery.hungry(villager);
+    let parts = [
+        (Part::BackHand, &art.hand, -0.4),
+        (Part::BackFoot, &art.foot, -0.3),
+        (Part::FrontFoot, &art.foot, -0.2),
+        (Part::Body, &art.body, 0.0),
+        (Part::Jaw, &art.jaw, 0.1),
+        (Part::Head, &art.head, 0.2),
+        (Part::FrontHand, &art.hand, 0.3),
+    ];
+    let size = temperament(villager).size;
+    commands
+        .spawn((
+            Hungry::new(villager),
+            Body::new(38.0 * size, 96.0 * size),
+            Transform::from_translation(at.extend(5.0)),
+            Visibility::default(),
+            DespawnOnExit(Screen::Playing),
+        ))
+        .with_children(|hungry| {
+            hungry
+                .spawn((Transform::from_scale(Vec3::splat(size)), Visibility::default()))
+                .with_children(|scaled| {
+                    scaled.spawn(Rig::default()).with_children(|rig| {
+                        for (part, picture, depth) in parts {
+                            rig.spawn((part, picture.sprite(), Transform::from_xyz(0.0, 40.0, depth)));
+                        }
+                    });
+                });
+        });
+}
+
+fn think(
+    time: Res<Time>,
+    mochi: Single<(&Transform, &Mochi)>,
+    mut crowd: Query<(&mut Hungry, &Transform)>,
+    mut sounds: MessageWriter<Sound>,
+) {
+    let (target, mochi) = *mochi;
+    for (mut hungry, transform) in &mut crowd {
+        let to_mochi = (target.translation - transform.translation).truncate();
+        let visible_offset = if mochi.is_fainted() { Vec2::splat(f32::MAX) } else { to_mochi };
+        let previous = hungry.mood;
+        hungry.think(visible_offset, time.delta_secs());
+        let has_noticed = previous == Mood::Wander && hungry.mood == Mood::Chase;
+        if has_noticed && rand::rng().random_bool(0.7) {
+            sounds.write(Sound::Groan);
+        }
+    }
+}
+
+fn shamble(
+    time: Res<Time>,
+    solids: Res<Solids>,
+    mut crowd: Query<(&mut Hungry, &mut Body, &mut Transform)>,
+) {
+    let seconds = time.delta_secs().min(1.0 / 30.0);
+    for (mut hungry, mut body, mut transform) in &mut crowd {
+        let feet = transform.translation.truncate();
+        let toe = feet + vec2(hungry.facing * EDGE_PROBE, -8.0);
+        let is_at_edge = body.is_grounded && !is_solid_at(toe, &solids.0);
+        if hungry.mood == Mood::Wander && (is_at_edge || body.is_against_wall) {
+            hungry.facing = -hungry.facing;
+        }
+        match hungry.speed() {
+            Some(_) if is_at_edge => body.velocity.x = 0.0,
+            Some(speed) => body.velocity.x = hungry.facing * speed,
+            None => body.velocity.x.smooth_nudge(&0.0, 6.0, seconds),
+        }
+        body.velocity.y -= GRAVITY * seconds;
+        hungry.stride += body.velocity.x.abs() * 0.07 * seconds;
+        let feet = body.advance(feet, &solids.0, seconds);
+        transform.translation = feet.extend(transform.translation.z);
+    }
+}
+
+fn is_solid_at(point: Vec2, solids: &[Solid]) -> bool {
+    solids.iter().any(|solid| solid.area.contains(point))
+}
+
+fn animate(
+    time: Res<Time>,
+    crowd: Query<&Hungry>,
+    parents: Query<&ChildOf>,
+    mut rigs: Query<(Entity, &mut Rig, &Children)>,
+    mut parts: Query<(&Part, &mut Transform)>,
+) {
+    for (entity, mut rig, children) in &mut rigs {
+        let Some(hungry) = parents.iter_ancestors(entity).find_map(|ancestor| crowd.get(ancestor).ok()) else {
+            continue;
+        };
+        rig.facing = hungry.facing;
+        for child in children {
+            if let Ok((part, mut transform)) = parts.get_mut(*child) {
+                pose(*part, hungry, time.elapsed_secs()).settle(&mut transform, time.delta_secs());
+            }
+        }
+    }
+}
+
+fn pose(part: Part, hungry: &Hungry, now: f32) -> Pose {
+    match hungry.mood {
+        Mood::Wander | Mood::Chase => shambling(part, hungry, now),
+        Mood::Windup { .. } => gaping(part, now),
+        Mood::Lunge { .. } => lunging(part),
+        Mood::Recover { .. } => puzzled(part, now),
+        Mood::Stagger { .. } => staggered(part),
+        Mood::Fed { .. } => blissful(part, now),
+    }
+}
+
+fn shambling(part: Part, hungry: &Hungry, now: f32) -> Pose {
+    let sway = hungry.stride.sin();
+    let foot = |phase: f32| {
+        let (sin, cos) = (hungry.stride + phase).sin_cos();
+        Pose::at(cos * 13.0, 7.0 + sin.max(0.0) * 9.0)
+    };
+    match part {
+        Part::Head => Pose::at(sway * 3.0, 73.0 + sway.abs() * 3.0).turned(sway * 7.0),
+        Part::Jaw => Pose::at(3.0 + sway * 3.0, 51.0 + (now * 5.0).sin() * 2.0).turned(-5.0 + sway * 5.0),
+        Part::Body => Pose::at(0.0, 28.0).turned(sway * 4.0),
+        Part::FrontHand => Pose::at(33.0, 44.0 + (now * 4.0).sin() * 4.0).turned(8.0),
+        Part::BackHand => Pose::at(27.0, 36.0 + (now * 4.0 + 1.5).sin() * 4.0).turned(-6.0),
+        Part::FrontFoot => foot(0.0),
+        Part::BackFoot => foot(std::f32::consts::PI),
+    }
+}
+
+fn gaping(part: Part, now: f32) -> Pose {
+    let tremble = (now * 60.0).sin() * 1.6;
+    match part {
+        Part::Head => Pose::at(-13.0 + tremble, 82.0).turned(27.0),
+        Part::Jaw => Pose::at(-2.0 + tremble, 45.0).turned(-17.0).scaled(vec2(1.05, 1.25)),
+        Part::Body => Pose::at(-5.0, 28.0).turned(12.0),
+        Part::FrontHand => Pose::at(12.0, 72.0).turned(65.0),
+        Part::BackHand => Pose::at(-26.0, 70.0).turned(95.0),
+        Part::FrontFoot => Pose::at(12.0, 7.0),
+        Part::BackFoot => Pose::at(-13.0, 7.0),
+    }
+}
+
+fn lunging(part: Part) -> Pose {
+    match part {
+        Part::Head => Pose::at(20.0, 60.0).turned(-12.0),
+        Part::Jaw => Pose::at(18.0, 40.0).turned(-10.0),
+        Part::Body => Pose::at(4.0, 26.0).turned(-26.0),
+        Part::FrontHand => Pose::at(47.0, 47.0),
+        Part::BackHand => Pose::at(44.0, 33.0),
+        Part::FrontFoot => Pose::at(12.0, 8.0),
+        Part::BackFoot => Pose::at(-26.0, 14.0).turned(-34.0),
+    }
+}
+
+fn puzzled(part: Part, now: f32) -> Pose {
+    match part {
+        Part::Head => Pose::at(3.0, 68.0).turned((now * 7.0).sin() * 9.0),
+        Part::Jaw => Pose::at(6.0, 47.0 + (now * 16.0).sin() * 3.0),
+        Part::Body => Pose::at(0.0, 27.0),
+        Part::FrontHand => Pose::at(22.0, 22.0).turned(-60.0),
+        Part::BackHand => Pose::at(-18.0, 22.0).turned(-70.0),
+        Part::FrontFoot => Pose::at(10.0, 7.0),
+        Part::BackFoot => Pose::at(-10.0, 7.0),
+    }
+}
+
+fn staggered(part: Part) -> Pose {
+    match part {
+        Part::Head => Pose::at(-16.0, 73.0).turned(28.0),
+        Part::Jaw => Pose::at(2.0, 46.0).turned(-10.0),
+        Part::Body => Pose::at(-3.0, 28.0).turned(18.0),
+        Part::FrontHand => Pose::at(26.0, 62.0).turned(50.0),
+        Part::BackHand => Pose::at(-30.0, 60.0).turned(120.0),
+        Part::FrontFoot => Pose::at(18.0, 14.0).turned(22.0),
+        Part::BackFoot => Pose::at(-8.0, 7.0),
+    }
+}
+
+fn blissful(part: Part, now: f32) -> Pose {
+    let hover = (now * 6.0).sin() * 3.0;
+    match part {
+        Part::Head => Pose::at(0.0, 80.0 + hover).turned((now * 5.0).sin() * 6.0),
+        Part::Jaw => Pose::at(3.0, 60.0 + hover),
+        Part::Body => Pose::at(0.0, 33.0 + hover).scaled(vec2(1.18, 1.05)),
+        Part::FrontHand => Pose::at(14.0, 34.0 + hover).turned(150.0),
+        Part::BackHand => Pose::at(-6.0, 34.0 + hover).turned(30.0),
+        Part::FrontFoot => Pose::at(10.0, 9.0 + hover).turned(-14.0),
+        Part::BackFoot => Pose::at(-10.0, 9.0 + hover).turned(-14.0),
+    }
+}
+
+fn show_feelings(
+    gallery: Res<Gallery>,
+    crowd: Query<&Hungry, Changed<Hungry>>,
+    parents: Query<&ChildOf>,
+    mut parts: Query<(Entity, &Part, &mut Sprite)>,
+) {
+    for (entity, part, mut sprite) in &mut parts {
+        let Some(hungry) = parents.iter_ancestors(entity).find_map(|ancestor| crowd.get(ancestor).ok()) else {
+            continue;
+        };
+        sprite.color = match hungry.mood {
+            Mood::Stagger { left } if left > STAGGER_SECONDS * 0.6 => Color::srgb(4.0, 4.0, 4.0),
+            Mood::Windup { .. } => Color::srgb(1.25, 0.82, 0.72),
+            Mood::Fed { left } => Color::WHITE.with_alpha((left / FED_SECONDS * 2.0).clamp(0.0, 1.0)),
+            _ => Color::WHITE,
+        };
+        if hungry.is_fed() && *part == Part::Head {
+            sprite.image = gallery.hungry(hungry.villager).fed_head.image().clone();
+        }
+    }
+}
+
+fn leave_when_fed(
+    mut commands: Commands,
+    crowd: Query<(Entity, &Hungry, &Transform)>,
+    mut bursts: MessageWriter<Burst>,
+) {
+    for (entity, hungry, transform) in &crowd {
+        let is_gone = matches!(hungry.mood, Mood::Fed { left } if left <= 0.0);
+        let has_fallen = transform.translation.y < -600.0;
+        if is_gone || has_fallen {
+            bursts.write(Burst::Steam(transform.translation.truncate() + Vec2::Y * 50.0));
+            commands.entity(entity).despawn();
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn villager_always_telegraphs_before_lunging() {
+        let mut hungry = Hungry::new(Villager::Grandpa);
+        let nearby = vec2(50.0, 0.0);
+        hungry.think(nearby, 0.016);
+        assert_eq!(hungry.mood, Mood::Chase);
+        hungry.think(nearby, 0.016);
+        assert!(matches!(hungry.mood, Mood::Windup { .. }));
+        assert!(!hungry.is_biting());
+        for _ in 0..40 {
+            hungry.think(nearby, 0.016);
+        }
+        assert!(hungry.is_biting());
+    }
+
+    #[test]
+    fn grandpa_needs_three_portions() {
+        let mut hungry = Hungry::new(Villager::Grandpa);
+        hungry.feed(1);
+        hungry.feed(1);
+        assert!(!hungry.is_fed());
+        hungry.feed(1);
+        assert!(hungry.is_fed());
+    }
+}
