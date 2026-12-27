@@ -1,0 +1,41 @@
+[package]
+name = "ninja"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.97"
+description = "A cartoon ninja platformer about stolen soup"
+publish = false
+
+[dependencies]
+anyhow = "1"
+bevy = { version = "0.20.1", default-features = false, features = [
+    "2d_bevy_render",
+    "bevy_audio",
+    "bevy_gilrs",
+    "bevy_winit",
+    "default_app",
+    "multi_threaded",
+    "std",
+    "wav",
+] }
+rand = { version = "0.9", features = ["small_rng"] }
+tiny-skia = "0.12"
+
+[lints.rust]
+unsafe_code = "forbid"
+
+[lints.clippy]
+all = { level = "deny", priority = -1 }
+type_complexity = { level = "allow", priority = 1 }
+too_many_arguments = { level = "allow", priority = 1 }
+
+[profile.dev]
+opt-level = 1
+
+[profile.dev.package."*"]
+opt-level = 3
+debug = false
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
