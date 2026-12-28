@@ -224,10 +224,10 @@ fn boast(chapter: Chapter, save: &Save, language: Language) -> String {
             .to_owned(),
         (_, Some(best)) => match language {
             Language::English => format!("Medals {}/3   Cakes {}", best.medals, best.fish_cake),
-            Language::Polish => format!("Medale {}/3   Ciastka {}", best.medals, best.fish_cake),
+            Language::Polish => format!("Medale {}/3   Spiralki {}", best.medals, best.fish_cake),
         },
         (_, None) => language
-            .text(phrase("Not delivered yet", "Do dostarczenia"))
+            .text(phrase("Not delivered yet", "Brak wyników"))
             .to_owned(),
     }
 }

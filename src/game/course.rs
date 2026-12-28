@@ -2,6 +2,7 @@ use bevy::prelude::*;
 
 use super::body::{Solid, SolidKind};
 use super::cast::Speaker;
+use super::i18n::Phrase;
 use crate::art::Villager;
 
 pub const GROUND_DEPTH: f32 = 420.0;
@@ -23,14 +24,14 @@ pub enum Thing {
     BigGramps,
     Stampede,
     Chase,
-    Sign(&'static str),
-    Lesson(&'static str, &'static str),
-    Chat(Speaker, &'static str),
-    Suzu(&'static str),
+    Sign(Phrase),
+    Lesson(Phrase, Phrase),
+    Chat(Speaker, Phrase),
+    Suzu(Phrase),
     Courier,
     Firework,
     SuzuFight,
-    Friend(&'static str),
+    Friend(Phrase),
     Kettlebot,
     SteamVent,
     Belt { tiles: u8, speed: f32 },

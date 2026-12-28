@@ -1,6 +1,7 @@
 use bevy::prelude::*;
 
 use super::Step;
+use super::i18n::{Language, Phrase, phrase};
 
 const STICK_DEADZONE: f32 = 0.3;
 
@@ -145,14 +146,24 @@ pub enum Device {
 }
 
 #[derive(Component)]
-pub struct Prompt(pub &'static str, pub &'static str);
+pub struct Prompt(pub Phrase, pub Phrase);
 
-fn show_prompts(device: Res<Device>, mut prompts: Query<(&Prompt, &mut Text2d)>) {
+impl Prompt {
+    pub fn keys(key: &'static str, button: &'static str) -> Self {
+        Self(phrase(key, key), phrase(button, button))
+    }
+}
+
+fn show_prompts(
+    language: Res<Language>,
+    device: Res<Device>,
+    mut prompts: Query<(&Prompt, &mut Text2d)>,
+) {
     for (prompt, mut text) in &mut prompts {
-        let words = match *device {
+        let words = language.text(match *device {
             Device::Keyboard => prompt.0,
             Device::Gamepad => prompt.1,
-        };
+        });
         if text.0 != words {
             text.0 = words.to_owned();
         }
@@ -191,7 +202,8 @@ fn stick_direction(pads: &Query<&Gamepad>) -> f32 {
 }
 
 pub fn plugin(app: &mut App) {
-    app.init_resource::<Controls>()
+    app.init_resource::<Language>()
+        .init_resource::<Controls>()
         .init_resource::<Device>()
         .add_systems(Update, (read_controls, detect_device).in_set(Step::Sense))
         .add_systems(
@@ -266,7 +278,8 @@ mod tests {
     #[test]
     fn held_stick_cannot_steer_against_keyboard_input() {
         let mut app = App::new();
-        app.init_resource::<Controls>()
+        app.init_resource::<Language>()
+            .init_resource::<Controls>()
             .init_resource::<ButtonInput<KeyCode>>()
             .add_systems(Update, read_controls);
         let mut pad = Gamepad::default();

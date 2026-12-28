@@ -153,11 +153,11 @@ fn set_table(commands: &mut Commands, gallery: &Gallery, center: Vec2) {
                 Transform::from_xyz(100.0, -265.0, 1.0).with_scale(Vec3::splat(1.3)),
             ));
             card.spawn((
-                Prompt("Esc", "Start"),
+                Prompt::keys("Esc", "Start"),
                 label("", 18.0, vec3(-100.0, -312.0, 1.0)),
             ));
             card.spawn((
-                Prompt("Backspace", "Select"),
+                Prompt::keys("Backspace", "Select"),
                 label("", 18.0, vec3(100.0, -312.0, 1.0)),
             ));
         });

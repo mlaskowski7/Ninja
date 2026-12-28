@@ -1,6 +1,7 @@
 use bevy::prelude::*;
 
 use super::gallery::{Gallery, NinjaPictures};
+use super::i18n::{Language, phrase};
 use crate::art::Villager;
 
 const HERO_NAME: &str = "Kage";
@@ -18,14 +19,14 @@ pub enum Speaker {
 }
 
 impl Speaker {
-    pub fn name(self) -> &'static str {
+    pub fn name(self, language: Language) -> &'static str {
         match self {
             Self::Narrator => "",
             Self::Hero => HERO_NAME,
-            Self::Auntie => "Auntie Miso",
-            Self::BigGramps => "Big Gramps",
+            Self::Auntie => language.text(phrase("Auntie Miso", "Ciocia Miso")),
+            Self::BigGramps => language.text(phrase("Big Gramps", "Wielki Dziadek")),
             Self::Suzu => "Suzu",
-            Self::Shogun => "Shogun Kurogane",
+            Self::Shogun => language.text(phrase("Shogun Kurogane", "Szogun Kurogane")),
         }
     }
 }

@@ -8,6 +8,7 @@ use super::effects::{Burst, Mote};
 use super::foe::{Foe, Grit};
 use super::gallery::Gallery;
 use super::hero::{Action, Hero, SLASH_SECONDS};
+use super::i18n::{Phrase, phrase};
 use super::puppet::{Puppet, spawn_puppet};
 use super::rig::Rig;
 use super::sound::Sound;
@@ -30,11 +31,20 @@ const PARCEL_SPEED: f32 = 430.0;
 const THROWS: usize = 3;
 const HIDING_HEIGHT: f32 = 1600.0;
 const BEHIND: f32 = 95.0;
-const OUTBURSTS: &[(f32, &str)] = &[
-    (0.66, "Stop following me!\nYou were supposed to stay safe!"),
+const OUTBURSTS: &[(f32, Phrase)] = &[
+    (
+        0.66,
+        phrase(
+            "Stop following me!\nYou were supposed to stay safe!",
+            "Przestań mnie gonić!\nW domu nic ci nie groziło!",
+        ),
+    ),
     (
         0.33,
-        "I do not want to fight you!\nI never wanted any of this!",
+        phrase(
+            "I do not want to fight you!\nI never wanted any of this!",
+            "Nie chcę z tobą walczyć!\nWcale tego nie chciałam!",
+        ),
     ),
 ];
 
@@ -209,7 +219,13 @@ pub fn spawn(commands: &mut Commands, gallery: &Gallery, at: Vec2) {
     commands
         .spawn((
             Suzu::default(),
-            Boss::new(at, "Suzu, fastest courier of the Express"),
+            Boss::new(
+                at,
+                phrase(
+                    "Suzu, fastest courier of the Express",
+                    "Suzu, najszybsza kurierka Ekspresu",
+                ),
+            ),
             Temper::new(Speaker::Suzu, OUTBURSTS),
             Foe::new(HEALTH, Grit::Steadfast),
             Body::new(40.0, 84.0),

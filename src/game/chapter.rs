@@ -35,9 +35,9 @@ impl Chapter {
 
     pub fn title(self, language: Language) -> &'static str {
         match self {
-            Self::BambooRoad => language.text(phrase("1. Bamboo Road", "1. Bambusowy szlak")),
-            Self::LanternNight => language.text(phrase("2. Lantern Night", "2. Noc lampionów")),
-            Self::SteamKeep => language.text(phrase("3. Steam Keep", "3. Twierdza pary")),
+            Self::BambooRoad => language.text(phrase("1. Bamboo Road", "1. Bambusowy Szlak")),
+            Self::LanternNight => language.text(phrase("2. Lantern Night", "2. Noc Lampionów")),
+            Self::SteamKeep => language.text(phrase("3. Steam Keep", "3. Parowa Twierdza")),
             Self::EndlessDelivery => language.text(phrase("Endless Run", "Bieg bez końca")),
         }
     }

@@ -1,5 +1,6 @@
 use super::cast::Speaker::{Hero, Suzu};
 use super::course::{Course, Thing};
+use super::i18n::phrase;
 
 const WITH_YOU: f32 = 130.0;
 const AGAINST_YOU: f32 = -150.0;
@@ -18,7 +19,10 @@ fn back_door(course: Course) -> Course {
         .ground(1500.0)
         .with(Thing::NoodleStand, 170.0)
         .with(
-            Thing::Friend("Back door is this way!\nMind the kettles. They bite. Well, they spit."),
+            Thing::Friend(phrase(
+                "Back door is this way!\nMind the kettles. They bite. Well, they spit.",
+                "Tędy na tyły! Uważaj na czajniki.\nGryzą. Znaczy… plują.",
+            )),
             560.0,
         )
         .fish_cake_row(420.0, 40.0, 4)
@@ -42,7 +46,10 @@ fn kettle_hall(course: Course) -> Course {
         .with(
             Thing::Chat(
                 Hero,
-                "The floor is moving.\nWhy would anybody want a moving floor?",
+                phrase(
+                    "The floor is moving.\nWhy would anybody want a moving floor?",
+                    "Podłoga jedzie.\nPo co komu jeżdżąca podłoga?",
+                ),
             ),
             260.0,
         )
@@ -74,7 +81,13 @@ fn steam_works(course: Course) -> Course {
         .ground(1700.0)
         .fish_cake_arc(-210.0, 130.0, 5)
         .with(Thing::NoodleStand, 160.0)
-        .with(Thing::Sign("Hot steam!\nWait for it..."), 380.0)
+        .with(
+            Thing::Sign(phrase(
+                "Hot steam!\nWait for it...",
+                "Gorąca para!\nPoczekaj…",
+            )),
+            380.0,
+        )
         .with(Thing::SteamVent, 600.0)
         .fish_cake_row(670.0, 40.0, 3)
         .with(Thing::SteamVent, 880.0)
@@ -109,7 +122,10 @@ fn hanging_shelves(course: Course) -> Course {
         .fish_cake_row(-250.0, 80.0, 3)
         .with(Thing::NoodleStand, 170.0)
         .with(
-            Thing::Friend("That smell! It is the broth!\nHe is already warming it up. Hurry!"),
+            Thing::Friend(phrase(
+                "That smell! It is the broth!\nHe is already warming it up. Hurry!",
+                "Czujesz? To nasz rosół!\nJuż go podgrzewa. Szybko!",
+            )),
             520.0,
         )
         .with(Thing::Onigiri, 700.0)
@@ -154,7 +170,7 @@ fn head_table(course: Course) -> Course {
         .with(
             Thing::Chat(
                 Suzu,
-                "His armour is too thick! Wait until he overheats,\nor give him his own rice back!",
+                phrase("His armour is too thick! Wait until he overheats,\nor give him his own rice back!", "Pancerz jest za gruby! Odbijaj ryż\nalbo poczekaj, aż się przegrzeje!"),
             ),
             230.0,
         )

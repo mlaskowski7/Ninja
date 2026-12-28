@@ -101,9 +101,24 @@ fn adjust(
 
 pub fn place(card: &mut ChildSpawnerCommands, gallery: &Gallery) {
     for (x, setting, title, prompt) in [
-        (-200.0, Setting::Music, "Music", Prompt("M", "D-pad up")),
-        (0.0, Setting::Effects, "Effects", Prompt("V", "D-pad down")),
-        (200.0, Setting::Shake, "Shake", Prompt("R", "Left bumper")),
+        (
+            -200.0,
+            Setting::Music,
+            "Music",
+            Prompt::keys("M", "D-pad up"),
+        ),
+        (
+            0.0,
+            Setting::Effects,
+            "Effects",
+            Prompt::keys("V", "D-pad down"),
+        ),
+        (
+            200.0,
+            Setting::Shake,
+            "Shake",
+            Prompt::keys("R", "Left bumper"),
+        ),
     ] {
         card.spawn(label(title, 22.0, vec3(x, 115.0, 1.0)));
         card.spawn((

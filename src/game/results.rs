@@ -93,19 +93,19 @@ pub fn clock(hundredths: u32) -> String {
 
 fn delivery_prompts(card: &mut ChildSpawnerCommands, chapter: Chapter) {
     let prompt = if chapter.sequel().is_some() {
-        Prompt(
+        Prompt::keys(
             "Space or click for next chapter     Backspace for title",
             "Bottom button for next chapter     Select for title",
         )
     } else {
-        Prompt(
+        Prompt::keys(
             "The End!   Space or click for title",
             "The End!   Bottom button for title",
         )
     };
     card.spawn((prompt, label("", 23.0, vec3(0.0, -215.0, 0.2))));
     card.spawn((
-        Prompt(
+        Prompt::keys(
             "J to retry this chapter",
             "Left button to retry this chapter",
         ),
@@ -158,14 +158,14 @@ fn fill_run(card: &mut ChildSpawnerCommands, journey: &Journey, save: &Save) {
         vec3(0.0, -95.0, 0.2),
     ));
     card.spawn((
-        Prompt(
+        Prompt::keys(
             "Space for a new route     Backspace for title",
             "Bottom button for a new route     Select for title",
         ),
         label("", 23.0, vec3(0.0, -215.0, 0.2)),
     ));
     card.spawn((
-        Prompt("J to retry this route", "Left button to retry this route"),
+        Prompt::keys("J to retry this route", "Left button to retry this route"),
         label("", 22.0, vec3(0.0, -255.0, 0.2)),
     ));
 }

@@ -321,10 +321,14 @@ fn spawn_thing(commands: &mut Commands, gallery: &Gallery, Placement { thing, at
         Thing::Sign(words) | Thing::Lesson(words, _) => {
             let entity = place(&items.sign, 98.0, -3.0);
             commands.entity(entity).with_children(|sign| {
-                let mut text = sign.spawn(label(words, 23.0, vec3(0.0, 36.0, 0.1)));
-                if let Thing::Lesson(_, pad) = thing {
-                    text.insert(super::controls::Prompt(words, pad));
-                }
+                let pad = match thing {
+                    Thing::Lesson(_, pad) => pad,
+                    _ => words,
+                };
+                sign.spawn((
+                    super::controls::Prompt(words, pad),
+                    label("", 23.0, vec3(0.0, 36.0, 0.1)),
+                ));
             });
         }
         Thing::Chat(speaker, words) => {

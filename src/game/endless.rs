@@ -8,6 +8,7 @@ use super::chapter::Chapter;
 use super::course::{Course, Thing};
 use super::gallery::Gallery;
 use super::hero::{Action, Hero};
+use super::i18n::phrase;
 use super::pickups::Journey;
 use super::stage::{FAINT_SECONDS, furnish, paint_ahead};
 use super::{Screen, Step};
@@ -118,7 +119,10 @@ pub fn first_steps() -> Course {
         .with(
             Thing::Chat(
                 Auntie,
-                "One hundred orders, one ninja!\nAnd do not look behind you.",
+                phrase(
+                    "One hundred orders, one ninja!\nAnd do not look behind you.",
+                    "Sto zamówień, jeden ninja!\nTylko się nie oglądaj.",
+                ),
             ),
             200.0,
         )

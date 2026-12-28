@@ -8,6 +8,7 @@ use super::foe::{Foe, Grit};
 use super::gallery::Gallery;
 use super::gramps::spawn_waves;
 use super::hero::Hero;
+use super::i18n::{Phrase, phrase};
 use super::parcel;
 use super::pickups::Hazard;
 use super::sound::Sound;
@@ -31,14 +32,20 @@ const FIST_SIZE: Vec2 = vec2(110.0, 130.0);
 const FIST_REST: Vec2 = vec2(205.0, 200.0);
 const SWEEP_END: f32 = 190.0;
 const FLASH_COLOR: Color = Color::srgb(4.0, 4.0, 4.0);
-const OUTBURSTS: &[(f32, &str)] = &[
+const OUTBURSTS: &[(f32, Phrase)] = &[
     (
         0.7,
-        "Four hundred years of soup and I taste NOTHING!\nBring me more salt!",
+        phrase(
+            "Four hundred years of soup and I taste NOTHING!\nBring me more salt!",
+            "Czterysta lat, a ja NIC nie czuję!\nWięcej soli!",
+        ),
     ),
     (
         0.35,
-        "Why do they always smile when they eat?\nWhat is it they KNOW?",
+        phrase(
+            "Why do they always smile when they eat?\nWhat is it they KNOW?",
+            "Czemu oni się przy tym tak uśmiechają?\nCo oni WIEDZĄ?",
+        ),
     ),
 ];
 
@@ -197,7 +204,13 @@ pub fn spawn(commands: &mut Commands, gallery: &Gallery, at: Vec2) {
     commands
         .spawn((
             Shogun::default(),
-            Boss::new(at, "Shogun Kurogane, who eats alone"),
+            Boss::new(
+                at,
+                phrase(
+                    "Shogun Kurogane, who eats alone",
+                    "Szogun Kurogane, który jada sam",
+                ),
+            ),
             Temper::new(Speaker::Shogun, OUTBURSTS),
             Foe::new(HEALTH, Grit::Steadfast),
             Body::new(250.0, 300.0),

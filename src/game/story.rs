@@ -8,6 +8,7 @@ use super::cast::{
 use super::chapter::Chapter;
 use super::controls::{Controls, Prompt};
 use super::gallery::Gallery;
+use super::i18n::{Language, phrase};
 use super::script::{Actor, Light, Line, Prop, Scene};
 use super::sound::Sound;
 use super::text::{handwriting, label};
@@ -57,16 +58,16 @@ impl Tale {
         self.lines[self.page.min(self.lines.len() - 1)]
     }
 
-    fn words(&self) -> String {
-        script(self.line().words)
+    fn words(&self, language: Language) -> String {
+        script(language.text(self.line().words))
     }
 
-    fn is_written_out(&self) -> bool {
-        self.letters as usize >= self.words().chars().count()
+    fn is_written_out(&self, language: Language) -> bool {
+        self.letters as usize >= self.words(language).chars().count()
     }
 
-    fn turn_page(&mut self) -> Page {
-        if !self.is_written_out() {
+    fn turn_page(&mut self, language: Language) -> Page {
+        if !self.is_written_out(language) {
             self.letters = f32::MAX;
             return Page::Same;
         }
@@ -111,7 +112,13 @@ pub fn plugin(app: &mut App) {
         );
 }
 
-fn show_card(mut commands: Commands, gallery: Res<Gallery>, gaze: Res<Gaze>, tale: Res<Tale>) {
+fn show_card(
+    mut commands: Commands,
+    gallery: Res<Gallery>,
+    gaze: Res<Gaze>,
+    tale: Res<Tale>,
+    language: Res<Language>,
+) {
     let Line { speaker, scene, .. } = tale.line();
     set_stage(&mut commands, &gallery, gaze.0, scene);
     let is_narrated = speaker == Speaker::Narrator;
@@ -128,14 +135,20 @@ fn show_card(mut commands: Commands, gallery: Res<Gallery>, gaze: Res<Gaze>, tal
             card.spawn((Words, handwriting("", 27.0, vec3(text_left, text_top, 1.0))));
             card.spawn((
                 Prompt(
-                    "Space or click to read     Esc to skip",
-                    "Bottom button to read     Start to skip",
+                    phrase(
+                        "Space or click to read     Esc to skip",
+                        "Spacja lub kliknięcie — dalej     Esc — pomiń",
+                    ),
+                    phrase(
+                        "Bottom button to read     Start to skip",
+                        "Dolny przycisk — dalej     Start — pomiń",
+                    ),
                 ),
                 label("", 20.0, vec3(0.0, -100.0, 1.0)),
             ));
             if !is_narrated {
                 card.spawn(handwriting(
-                    speaker.name(),
+                    speaker.name(*language),
                     30.0,
                     vec3(text_left, 74.0, 1.0),
                 ));
@@ -224,6 +237,7 @@ fn sway(time: Res<Time>, mut actors: Query<(&Swaying, &mut Transform)>) {
 }
 
 fn leaf_through(
+    language: Res<Language>,
     mut commands: Commands,
     controls: Res<Controls>,
     gallery: Res<Gallery>,
@@ -240,26 +254,31 @@ fn leaf_through(
     if !controls.confirm {
         return;
     }
-    match tale.turn_page() {
+    match tale.turn_page(*language) {
         Page::Same => {}
         Page::Next => {
             sounds.write(Sound::Confirm);
             for entity in &cards {
                 commands.entity(entity).despawn();
             }
-            show_card(commands, gallery, gaze, tale.into());
+            show_card(commands, gallery, gaze, tale.into(), language);
         }
         Page::Closed => screen.set(tale.next),
     }
 }
 
 fn write_letters(
+    language: Res<Language>,
     time: Res<Time>,
     mut tale: ResMut<Tale>,
     mut words: Query<&mut Text2d, With<Words>>,
 ) {
     tale.letters += LETTERS_PER_SECOND * time.delta_secs();
-    let written: String = tale.words().chars().take(tale.letters as usize).collect();
+    let written: String = tale
+        .words(*language)
+        .chars()
+        .take(tale.letters as usize)
+        .collect();
     for mut text in &mut words {
         if text.0 != written {
             text.0.clone_from(&written);
@@ -272,10 +291,40 @@ mod tests {
     use super::*;
 
     #[test]
+    fn every_story_page_has_two_complete_versions() {
+        for chapter in Chapter::STORY {
+            for line in chapter.opening().iter().chain(chapter.ending()) {
+                let english = Language::English.text(line.words);
+                let polish = Language::Polish.text(line.words);
+                assert_ne!(english, polish);
+                assert_eq!(
+                    english.matches("{hero}").count(),
+                    polish.matches("{hero}").count()
+                );
+                for words in [english, polish] {
+                    let rendered = script(words);
+                    assert!(!rendered.trim().is_empty());
+                    assert!(!rendered.contains(['{', '}']));
+                    assert!(rendered.lines().count() <= 2);
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn polish_page_turns_after_the_last_character_not_the_last_byte() {
+        let mut tale = Tale::default();
+        let words = tale.words(Language::Polish);
+        assert!(words.len() > words.chars().count());
+        tale.letters = words.chars().count() as f32;
+        assert_eq!(tale.turn_page(Language::Polish), Page::Next);
+    }
+
+    #[test]
     fn first_press_finishes_the_line_and_the_second_turns_the_page() {
         let mut tale = Tale::default();
-        assert_eq!(tale.turn_page(), Page::Same);
-        assert_eq!(tale.turn_page(), Page::Next);
+        assert_eq!(tale.turn_page(Language::English), Page::Same);
+        assert_eq!(tale.turn_page(Language::English), Page::Next);
         assert_eq!(tale.page, 1);
     }
 
@@ -284,6 +333,6 @@ mod tests {
         let mut tale = Tale::ending(Chapter::BambooRoad);
         tale.page = tale.lines.len() - 1;
         tale.letters = f32::MAX;
-        assert_eq!(tale.turn_page(), Page::Closed);
+        assert_eq!(tale.turn_page(Language::English), Page::Closed);
     }
 }
