@@ -206,6 +206,7 @@ pub fn plugin(app: &mut App) {
         .add_systems(
             Update,
             react_to_food
+                .after(super::combat::serve_foes)
                 .before(super::combat::bite)
                 .in_set(Step::Fight),
         )
@@ -300,7 +301,7 @@ fn shamble(
     solids: Res<Solids>,
     mut crowd: Query<(&mut Hungry, &mut Body, &mut Transform), Without<Gramps>>,
 ) {
-    let seconds = time.delta_secs().min(1.0 / 30.0);
+    let seconds = time.delta_secs();
     for (mut hungry, mut body, mut transform) in &mut crowd {
         let feet = transform.translation.truncate();
         let toe = feet + vec2(hungry.facing * EDGE_PROBE, -8.0);

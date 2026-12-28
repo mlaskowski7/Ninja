@@ -24,6 +24,7 @@ const RELEASED_GRAVITY: f32 = 4600.0;
 const TERMINAL_SPEED: f32 = 980.0;
 const COYOTE_SECONDS: f32 = 0.1;
 const JUMP_BUFFER_SECONDS: f32 = 0.13;
+const ACTION_BUFFER_SECONDS: f32 = 0.11;
 
 pub const DOUBLE_JUMP_HEIGHT: f32 = 220.0;
 pub const DOUBLE_JUMP_REACH: f32 = 330.0;
@@ -63,6 +64,7 @@ pub struct Hero {
     is_bouncing: bool,
     combo_timeout: f32,
     next_swing: u8,
+    queued: Option<(Request, f32)>,
 }
 
 impl Default for Hero {
@@ -80,6 +82,7 @@ impl Default for Hero {
             is_bouncing: false,
             combo_timeout: 0.0,
             next_swing: 0,
+            queued: None,
         }
     }
 }
@@ -88,6 +91,13 @@ impl Default for Hero {
 pub struct ThrowChopsticks {
     pub from: Vec2,
     pub facing: f32,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Request {
+    Slash,
+    Slide,
+    Throw,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -116,6 +126,9 @@ impl Hero {
     }
 
     pub fn take_hit(&mut self) {
+        self.queued = None;
+        self.jump_buffer = 0.0;
+        self.is_bouncing = false;
         self.onigiri = self.onigiri.saturating_sub(1);
         self.mercy = MERCY_SECONDS;
         self.action = if self.onigiri == 0 {
@@ -164,6 +177,41 @@ impl Hero {
         self.coyote = 0.0;
         self.is_bouncing = false;
         Some(leap)
+    }
+
+    fn request(&mut self, controls: &Controls, seconds: f32) {
+        let fresh = if controls.slash {
+            Some(Request::Slash)
+        } else if controls.slide {
+            Some(Request::Slide)
+        } else if controls.throw && self.has_chopsticks {
+            Some(Request::Throw)
+        } else {
+            None
+        };
+        self.queued = fresh
+            .map(|request| (request, ACTION_BUFFER_SECONDS))
+            .or_else(|| {
+                self.queued.and_then(|(request, left)| {
+                    (left > seconds).then_some((request, left - seconds))
+                })
+            });
+    }
+
+    fn take_request(&mut self, grounded: bool) -> Option<Request> {
+        let (request, _) = self.queued?;
+        let ready = match request {
+            Request::Slash => {
+                !matches!(self.action, Action::Slashing { elapsed, .. } if elapsed < SLASH_SECONDS * 0.7)
+            }
+            Request::Slide => grounded && !matches!(self.action, Action::Sliding { .. }),
+            Request::Throw => self.action == Action::Free,
+        };
+        if !ready || !self.is_in_control() {
+            return None;
+        }
+        self.queued = None;
+        Some(request)
     }
 
     fn start_slash(&mut self) {
@@ -229,6 +277,7 @@ fn choose_action(
     let was_sliding = matches!(hero.action, Action::Sliding { .. });
     hero.tick(time.delta_secs(), body.is_grounded);
 
+    hero.request(&controls, time.delta_secs());
     let is_sliding = matches!(hero.action, Action::Sliding { .. });
     if was_sliding && !is_sliding && !has_headroom(feet, &solids) {
         hero.action = Action::Sliding {
@@ -239,14 +288,7 @@ fn choose_action(
         if controls.direction != 0.0 && !is_sliding {
             hero.facing = controls.direction.signum();
         }
-        start_requested_action(
-            &mut hero,
-            &controls,
-            body.is_grounded,
-            feet,
-            &mut throws,
-            &mut sounds,
-        );
+        start_requested_action(&mut hero, body.is_grounded, feet, &mut throws, &mut sounds);
     }
     body.size.y = match hero.action {
         Action::Sliding { .. } => SLIDING_HEIGHT,
@@ -256,28 +298,32 @@ fn choose_action(
 
 fn start_requested_action(
     hero: &mut Hero,
-    controls: &Controls,
     is_grounded: bool,
     feet: Vec2,
     throws: &mut MessageWriter<ThrowChopsticks>,
     sounds: &mut MessageWriter<Sound>,
 ) {
-    let is_swinging =
-        matches!(hero.action, Action::Slashing { elapsed, .. } if elapsed < SLASH_SECONDS * 0.7);
-    if controls.slash && !is_swinging {
-        hero.start_slash();
-        sounds.write(Sound::Slash);
-    } else if controls.slide && is_grounded && !matches!(hero.action, Action::Sliding { .. }) {
-        hero.action = Action::Sliding { elapsed: 0.0 };
-        sounds.write(Sound::Slide);
-    } else if controls.throw && hero.has_chopsticks && hero.action == Action::Free {
-        hero.action = Action::Throwing { elapsed: 0.0 };
-        throws.write(ThrowChopsticks {
-            from: feet + vec2(hero.facing * 26.0, 38.0),
-            facing: hero.facing,
-        });
-        sounds.write(Sound::Throw);
-    }
+    let Some(request) = hero.take_request(is_grounded) else {
+        return;
+    };
+    sounds.write(match request {
+        Request::Slash => {
+            hero.start_slash();
+            Sound::Slash
+        }
+        Request::Slide => {
+            hero.action = Action::Sliding { elapsed: 0.0 };
+            Sound::Slide
+        }
+        Request::Throw => {
+            hero.action = Action::Throwing { elapsed: 0.0 };
+            throws.write(ThrowChopsticks {
+                from: feet + vec2(hero.facing * 26.0, 38.0),
+                facing: hero.facing,
+            });
+            Sound::Throw
+        }
+    });
 }
 
 fn has_headroom(feet: Vec2, solids: &Solids) -> bool {
@@ -327,7 +373,7 @@ fn travel(
     mut sounds: MessageWriter<Sound>,
 ) {
     let (hero, mut body, mut transform) = player.into_inner();
-    let seconds = time.delta_secs().min(1.0 / 30.0);
+    let seconds = time.delta_secs();
     if hero.is_in_control() {
         let grip = if body.is_grounded {
             GROUND_GRIP
@@ -417,5 +463,69 @@ mod tests {
         hero.take_hit();
         assert!(hero.is_fainted());
         assert!(!hero.is_vulnerable());
+    }
+
+    #[test]
+    fn slightly_early_second_swing_fires_once() {
+        let mut hero = Hero::default();
+        hero.start_slash();
+        hero.tick(0.10, true);
+        hero.request(
+            &Controls {
+                slash: true,
+                ..default()
+            },
+            0.01,
+        );
+        assert_eq!(hero.take_request(true), None);
+        hero.tick(0.08, true);
+        hero.request(&Controls::default(), 0.08);
+        assert_eq!(hero.take_request(true), Some(Request::Slash));
+        assert_eq!(hero.take_request(true), None);
+    }
+
+    #[test]
+    fn buffered_slide_expires_before_a_late_landing() {
+        let mut hero = Hero::default();
+        hero.request(
+            &Controls {
+                slide: true,
+                ..default()
+            },
+            0.01,
+        );
+        assert_eq!(hero.take_request(false), None);
+        hero.request(&Controls::default(), ACTION_BUFFER_SECONDS + 0.01);
+        assert_eq!(hero.take_request(true), None);
+    }
+
+    #[test]
+    fn newest_intent_wins_and_locked_throws_never_queue() {
+        let mut hero = Hero::default();
+        hero.request(
+            &Controls {
+                throw: true,
+                ..default()
+            },
+            0.01,
+        );
+        hero.has_chopsticks = true;
+        assert_eq!(hero.take_request(true), None);
+        hero.request(
+            &Controls {
+                slide: true,
+                ..default()
+            },
+            0.01,
+        );
+        hero.request(
+            &Controls {
+                throw: true,
+                ..default()
+            },
+            0.01,
+        );
+        assert_eq!(hero.take_request(true), Some(Request::Throw));
+        assert_eq!(hero.take_request(true), None);
     }
 }

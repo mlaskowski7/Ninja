@@ -108,7 +108,10 @@ pub fn plugin(app: &mut App) {
     app.init_resource::<Journey>()
         .add_systems(
             Update,
-            (collect, stumble, stick, warm_stand, arrive).in_set(Step::Fight),
+            (collect, stumble, stick, warm_stand, arrive)
+                .after(super::combat::serve_foes)
+                .before(super::combat::bump_hero)
+                .in_set(Step::Fight),
         )
         .add_systems(Update, bob.in_set(Step::Show));
 }
@@ -132,6 +135,9 @@ fn collect(
 ) {
     let (mut hero, body, transform) = player.into_inner();
     let reach = body.area(transform.translation.truncate());
+    if hero.is_fainted() {
+        return;
+    }
     for (entity, pickup, place) in &pickups {
         let spot = place.translation.truncate();
         if Rect::from_center_size(spot, PICKUP_SIZE)
@@ -148,8 +154,9 @@ fn collect(
                 }
                 sounds.write(Sound::FishCake);
             }
+            Pickup::Onigiri if hero.onigiri >= MAX_ONIGIRI => continue,
             Pickup::Onigiri => {
-                hero.onigiri = (hero.onigiri + 1).min(MAX_ONIGIRI);
+                hero.onigiri += 1;
                 whispers.write(whisper("Rice ball! +1 health", spot));
                 sounds.write(Sound::Unlock);
             }
@@ -164,7 +171,7 @@ fn collect(
     }
 }
 
-fn stumble(
+pub(super) fn stumble(
     player: Single<(&Hero, &Body, &Transform)>,
     hazards: Query<(&Hazard, &Transform)>,
     mut bumps: MessageWriter<Bump>,
@@ -218,7 +225,7 @@ fn warm_stand(
     for (mut stand, place) in &mut stands {
         let spot = place.translation.truncate();
         let is_visiting = Rect::from_center_size(spot, STAND_SIZE).contains(chest);
-        if is_visiting && *stand == NoodleStand::Cold {
+        if is_visiting && !hero.is_fainted() && *stand == NoodleStand::Cold {
             *stand = NoodleStand::Steaming;
             journey.checkpoint = vec2(spot.x, spot.y - STAND_SIZE.y / 2.0);
             hero.onigiri = MAX_ONIGIRI;

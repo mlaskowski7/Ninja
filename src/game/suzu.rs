@@ -325,7 +325,7 @@ fn prowl(
         body.velocity = Vec2::ZERO;
         return;
     }
-    let seconds = time.delta_secs().min(1.0 / 30.0);
+    let seconds = time.delta_secs();
     let distance = (hero.translation.x - transform.translation.x).abs();
     body.velocity.x = if boss.fight == Fight::On {
         suzu.walk(distance)

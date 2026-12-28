@@ -7,6 +7,9 @@ Updated 2026-12-28.
 - Title screen with a chapter picker, three full levels and a results card with medals.
 - Running, coyote time, jump buffering, double jump, slide, three-hit combo and
   throwing chopsticks. Noodle stands are checkpoints.
+- Slash, throw and slide accept taps up to 110 ms early. Parrying a parcel or
+  feeding a lunging villager beats contact damage in the same frame. Rice balls
+  wait for a hungry hero. Long frames slow threats and movement together.
 - Three kinds of Hungry villager, fish cakes to collect, onigiri as health.
 - Sound effects and music for the title and the level.
 - A bot that finishes the level silently and off-screen: `cargo run --example playtest`.

@@ -68,7 +68,7 @@ fn carry(
             velocity: Vec2::X * belt.speed,
             ..*body
         };
-        let seconds = time.delta_secs().min(1.0 / 30.0);
+        let seconds = time.delta_secs();
         transform.translation.x = passenger.advance(feet, &solids.0, seconds).x;
     }
 }

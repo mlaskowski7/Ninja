@@ -100,6 +100,10 @@ impl Plugin for GamePlugin {
                 // Its shutdown sometimes deadlocks on macOS and leaves the app hanging after quit.
                 .disable::<PipelinedRenderingPlugin>(),
         )
+        // Keep projectiles, chases and attack timers on the same step as body movement.
+        .insert_resource(Time::<Virtual>::from_max_delta(
+            std::time::Duration::from_secs_f64(1.0 / 30.0),
+        ))
         .init_state::<Screen>()
         .configure_sets(
             Update,
