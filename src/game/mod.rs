@@ -46,6 +46,8 @@ mod thrower;
 mod title;
 mod whispers;
 
+pub use endless::RoadSeed;
+
 use bevy::prelude::*;
 use bevy::render::pipelined_rendering::PipelinedRenderingPlugin;
 

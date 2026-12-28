@@ -55,7 +55,7 @@ pub fn half_view(projection: &Projection) -> Vec2 {
 fn follow_hero(
     time: Res<Time>,
     course: Res<Course>,
-    hero: Single<(&Transform, &Hero)>,
+    hero: Single<(&Transform, Ref<Hero>)>,
     projection: Single<&Projection>,
     mut gaze: ResMut<Gaze>,
 ) {
@@ -66,11 +66,15 @@ fn follow_hero(
         ahead.clamp(half_width, (course.length() - half_width).max(half_width)),
         RESTING_HEIGHT + (transform.translation.y - 40.0).max(0.0) * 0.6,
     );
-    gaze.0
-        .smooth_nudge(&target, FOLLOW_SHARPNESS, time.delta_secs());
+    if hero.is_added() || (gaze.0.x - target.x).abs() > half_width {
+        gaze.0 = target;
+    } else {
+        gaze.0
+            .smooth_nudge(&target, FOLLOW_SHARPNESS, time.delta_secs());
+    }
 }
 
-fn aim_camera(
+pub(super) fn aim_camera(
     gaze: Res<Gaze>,
     shake: Res<Shake>,
     settings: Res<Settings>,

@@ -14,6 +14,10 @@ Updated 2026-12-28.
 - Sound effects and music for the title and the level.
 - A bot that finishes the level silently and off-screen: `cargo run --example playtest`.
   Append `--fast` for a 60 Hz simulation without graphics, screenshots or a window.
+  Use `endless --fast --seed=1626` to repeat a layout. The bot now measures
+  timeout in game time and fails if the crowd catches it before 350 m.
+- The camera snaps to the player when starting or returning across a long gap.
+  The HUD stays still during hits.
 - Mac app bundle with an icon: `tools/bundle_mac.sh`.
 
 - Story scenes, a stampede chase and the Big Gramps boss finish chapter 1.

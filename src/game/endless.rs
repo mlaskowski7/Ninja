@@ -41,6 +41,9 @@ const SECTIONS: [Section; 14] = [
 ];
 
 #[derive(Resource, Debug)]
+pub struct RoadSeed(pub u64);
+
+#[derive(Resource, Debug)]
 pub(super) struct Road {
     seed: u64,
     retry: bool,
@@ -125,8 +128,12 @@ pub fn first_steps() -> Course {
         .with(Thing::Sawhorse, 1300.0)
 }
 
-fn start_road(mut road: ResMut<Road>) {
-    road.restart();
+fn start_road(mut road: ResMut<Road>, seed: Option<Res<RoadSeed>>) {
+    if let Some(seed) = seed {
+        *road = Road::new(seed.0);
+    } else {
+        road.restart();
+    }
 }
 
 fn lay_road(

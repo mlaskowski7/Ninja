@@ -1,6 +1,6 @@
 use bevy::prelude::*;
 
-use super::camera::{Gaze, VIEW_HEIGHT, half_view};
+use super::camera::{VIEW_HEIGHT, half_view};
 use super::chapter::Chapter;
 use super::course::{Course, Thing};
 use super::gallery::Gallery;
@@ -40,7 +40,13 @@ pub fn plugin(app: &mut App) {
     )
     .add_systems(
         Update,
-        (pin_hud, show_onigiri, show_fish_cake, track_hero, show_run)
+        (
+            pin_hud.after(super::camera::aim_camera),
+            show_onigiri,
+            show_fish_cake,
+            track_hero,
+            show_run,
+        )
             .in_set(Step::Show)
             .run_if(in_state(Screen::Playing)),
     );
@@ -76,18 +82,22 @@ fn spawn_hud(mut commands: Commands, gallery: Res<Gallery>) {
 }
 
 fn pin_hud(
-    gaze: Res<Gaze>,
+    camera: Single<&Transform, (With<Camera2d>, Without<Hud>, Without<Route>)>,
     projection: Single<&Projection>,
     mut hud: Single<&mut Transform, With<Hud>>,
     mut route: Single<&mut Transform, (With<Route>, Without<Hud>)>,
 ) {
     let half = half_view(&projection);
     route.translation = vec3(
-        gaze.0.x + half.x - 140.0,
-        gaze.0.y + VIEW_HEIGHT / 2.0 - 66.0,
+        camera.translation.x + half.x - 140.0,
+        camera.translation.y + VIEW_HEIGHT / 2.0 - 66.0,
         HUD_DEPTH,
     );
-    hud.translation = vec3(gaze.0.x - half.x, gaze.0.y + VIEW_HEIGHT / 2.0, HUD_DEPTH);
+    hud.translation = vec3(
+        camera.translation.x - half.x,
+        camera.translation.y + VIEW_HEIGHT / 2.0,
+        HUD_DEPTH,
+    );
 }
 
 fn show_onigiri(

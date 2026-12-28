@@ -24,7 +24,7 @@ const TEA_SECONDS: f32 = 8.0;
 const AFTER_TEA_SECONDS: f32 = 2.5;
 const RESULTS_SECONDS: f32 = 1.5;
 const ENDLESS_ENOUGH: f32 = 14_000.0;
-const PATIENCE_SECONDS: f32 = 120.0;
+const PATIENCE_SECONDS: f32 = 90.0;
 const BOSS_SIGHT: f32 = 800.0;
 const GUARD_DISTANCE: f32 = 420.0;
 const BOSS_REACH: f32 = 330.0;
@@ -113,9 +113,7 @@ impl Scene {
 #[derive(Resource)]
 struct Film(Handle<Image>);
 
-fn main() -> AppExit {
-    let scene = Scene::requested();
-    let mut app = App::new();
+fn prepare(app: &mut App, scene: Scene) {
     if env::args().any(|arg| arg == "--fast") {
         app.add_plugins(GamePlugin::simulation).insert_resource(
             bevy::time::TimeUpdateStrategy::ManualDuration(std::time::Duration::from_secs_f64(
@@ -134,6 +132,17 @@ fn main() -> AppExit {
         .add_systems(PostStartup, load_film)
         .add_systems(Update, take_photo);
     }
+    if let Some(seed) = env::args().find_map(|arg| arg.strip_prefix("--seed=").map(str::to_owned)) {
+        app.insert_resource(ninja::game::RoadSeed(
+            seed.parse().expect("--seed needs a positive integer"),
+        ));
+    }
+}
+
+fn main() -> AppExit {
+    let scene = Scene::requested();
+    let mut app = App::new();
+    prepare(&mut app, scene);
     app.insert_resource(scene)
         .insert_resource(scene.chapter())
         .add_systems(
@@ -459,8 +468,16 @@ fn celebrate(
     mut waited: Local<f32>,
     mut exit: MessageWriter<AppExit>,
 ) {
+    if *scene == Scene::Endless {
+        error!(
+            "caught after {} m, before the Endless Run target",
+            journey.metres()
+        );
+        exit.write(AppExit::error());
+        return;
+    }
     let before = *waited;
-    *waited += time.delta_secs();
+    *waited += time.delta_secs().min(0.1);
     if before < 0.5
         && *waited >= 0.5
         && let Some(film) = film
@@ -471,17 +488,20 @@ fn celebrate(
             .observe(save_to_disk(path));
     }
     if *waited > RESULTS_SECONDS {
-        info!(
-            "the bot delivered the soup after {:.0} seconds with {} faints",
-            time.elapsed_secs(),
-            journey.faints
-        );
+        if *scene == Scene::Caught {
+            info!("the crowd caught the bot at {} m", journey.metres());
+        } else {
+            info!(
+                "the bot delivered the soup after {:.0} seconds with {} faints",
+                journey.seconds, journey.faints
+            );
+        }
         exit.write(AppExit::Success);
     }
 }
 
 fn give_up(
-    time: Res<Time<Real>>,
+    time: Res<Time<Virtual>>,
     player: Query<&Transform, With<Hero>>,
     mut exit: MessageWriter<AppExit>,
 ) {
