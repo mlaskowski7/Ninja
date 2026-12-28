@@ -1,7 +1,7 @@
 use bevy::prelude::*;
 
 use super::chapter::Chapter;
-use super::controls::{Controls, Deed};
+use super::controls::{Controls, Prompt};
 use super::gallery::Gallery;
 use super::keycaps::cursor_spot;
 use super::save::Save;
@@ -45,35 +45,36 @@ pub fn plugin(app: &mut App) {
 fn show_title(mut commands: Commands, gallery: Res<Gallery>, save: Res<Save>) {
     hang_boards(&mut commands, &gallery, &save);
     let scoped = DespawnOnExit(Screen::Title);
-    for (index, letter) in ["N", "I", "N", "J", "A"].into_iter().enumerate() {
-        let offset = index as f32 - 2.0;
-        commands.spawn((
-            Floating {
-                rest: 345.0,
-                phase: index as f32 * 0.6,
-            },
-            label(letter, 170.0, vec3(offset * 118.0, 345.0, CARD_DEPTH)),
-            scoped.clone(),
-        ));
-    }
     commands.spawn((
-        label(
-            "The Case of the Stolen Soup",
-            34.0,
-            vec3(0.0, 212.0, CARD_DEPTH),
-        ),
+        Floating {
+            rest: 355.0,
+            phase: 0.0,
+        },
+        gallery.logo.sprite(),
+        Transform::from_xyz(0.0, 355.0, CARD_DEPTH),
         scoped.clone(),
     ));
+    commands
+        .spawn((
+            gallery.ribbon.sprite(),
+            Transform::from_xyz(0.0, 229.0, CARD_DEPTH),
+            scoped.clone(),
+        ))
+        .with_child(label(
+            "The Case of the Stolen Soup",
+            30.0,
+            vec3(0.0, 1.0, 0.2),
+        ));
     commands.spawn((
         Floating {
             rest: -158.0,
             phase: 0.0,
         },
-        label(
-            "Pick a chapter, then press Space or click",
-            30.0,
-            vec3(0.0, -158.0, CARD_DEPTH),
+        Prompt(
+            "A / D to choose     Space or click to play",
+            "Stick or D-pad to choose     Bottom button to play",
         ),
+        label("", 30.0, vec3(0.0, -158.0, CARD_DEPTH)),
         scoped.clone(),
     ));
     let heads = [
@@ -119,6 +120,10 @@ fn hang_boards(commands: &mut Commands, gallery: &Gallery, save: &Save) {
             .with_children(|board| {
                 board.spawn(label(chapter.title(), 25.0, vec3(0.0, 47.0, 0.1)));
                 board.spawn(label(boast(chapter, save), 18.0, vec3(0.0, 18.0, 0.1)));
+                if let Some(best) = save.best(chapter).and_then(|best| best.fastest) {
+                    let time = format!("Best {}", results::clock(best));
+                    board.spawn(label(time, 18.0, vec3(0.0, -37.0, 0.1)));
+                }
             });
     }
 }
@@ -135,16 +140,19 @@ fn boast(chapter: Chapter, save: &Save) -> String {
 }
 
 fn choose_chapter(
-    keys: Res<ButtonInput<KeyCode>>,
+    controls: Res<Controls>,
+    mut previous: Local<f32>,
     mouse: Res<ButtonInput<MouseButton>>,
     window: Single<&Window>,
     view: Single<(&Projection, &Transform), With<Camera2d>>,
     boards: Query<(&Board, &Transform)>,
     mut chapter: ResMut<Chapter>,
 ) {
-    let wanted = if keys.any_just_pressed(Deed::Right.keys()) {
+    let pressed = controls.direction != *previous;
+    *previous = controls.direction;
+    let wanted = if pressed && controls.direction > 0.0 {
         chapter.next()
-    } else if keys.any_just_pressed(Deed::Left.keys()) {
+    } else if pressed && controls.direction < 0.0 {
         chapter.previous()
     } else if mouse.just_pressed(MouseButton::Left) {
         let (projection, camera) = *view;
@@ -194,6 +202,7 @@ fn depart(chapter: Chapter, tale: &mut Tale, screen: &mut NextState<Screen>) {
 }
 
 fn carry_on(
+    mut road: ResMut<super::endless::Road>,
     controls: Res<Controls>,
     mut chapter: ResMut<Chapter>,
     mut tale: ResMut<Tale>,
@@ -202,6 +211,14 @@ fn carry_on(
 ) {
     if controls.quit {
         screen.set(Screen::Title);
+        return;
+    }
+    if controls.slash {
+        if *chapter == Chapter::EndlessDelivery {
+            road.repeat();
+        }
+        sounds.write(Sound::Confirm);
+        screen.set(Screen::Playing);
         return;
     }
     if !controls.confirm {

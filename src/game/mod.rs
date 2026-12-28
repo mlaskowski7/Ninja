@@ -33,6 +33,7 @@ mod rig;
 mod save;
 mod scarf;
 mod script;
+mod settings;
 mod shogun;
 mod sound;
 mod stage;
@@ -44,6 +45,8 @@ mod text;
 mod thrower;
 mod title;
 mod whispers;
+
+pub use endless::RoadSeed;
 
 use bevy::prelude::*;
 use bevy::render::pipelined_rendering::PipelinedRenderingPlugin;
@@ -91,15 +94,44 @@ impl Plugin for GamePlugin {
             visible: self.presence == Presence::OnScreen,
             ..default()
         };
-        app.add_plugins(
-            DefaultPlugins
-                .set(WindowPlugin {
-                    primary_window: Some(window),
-                    ..default()
-                })
-                // Its shutdown sometimes deadlocks on macOS and leaves the app hanging after quit.
-                .disable::<PipelinedRenderingPlugin>(),
-        )
+        let plugins = DefaultPlugins
+            .set(WindowPlugin {
+                primary_window: Some(window),
+                ..default()
+            })
+            // Its shutdown sometimes deadlocks on macOS and leaves the app hanging after quit.
+            .disable::<PipelinedRenderingPlugin>();
+        match self.presence {
+            Presence::Hidden => app.add_plugins(plugins.disable::<bevy::audio::AudioPlugin>()),
+            Presence::OnScreen => app
+                .add_plugins(plugins)
+                .add_plugins(tea_break::pause_on_focus_loss),
+        };
+        self.install(app);
+    }
+}
+
+impl GamePlugin {
+    pub fn simulation(app: &mut App) {
+        app.add_plugins((
+            MinimalPlugins,
+            bevy::log::LogPlugin::default(),
+            bevy::state::app::StatesPlugin,
+            bevy::input::InputPlugin,
+            TransformPlugin,
+        ))
+        .init_resource::<Assets<Image>>();
+        Self {
+            presence: Presence::Hidden,
+        }
+        .install(app);
+    }
+
+    fn install(&self, app: &mut App) {
+        // Keep projectiles, chases and attack timers on the same step as body movement.
+        app.insert_resource(Time::<Virtual>::from_max_delta(
+            std::time::Duration::from_secs_f64(1.0 / 30.0),
+        ))
         .init_state::<Screen>()
         .configure_sets(
             Update,
@@ -146,6 +178,7 @@ impl Plugin for GamePlugin {
             suzu::plugin,
             keycaps::plugin,
             tea_break::plugin,
+            settings::plugin,
             toys::plugin,
             whispers::plugin,
         ))

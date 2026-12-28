@@ -24,6 +24,7 @@ pub enum Thing {
     Stampede,
     Chase,
     Sign(&'static str),
+    Lesson(&'static str, &'static str),
     Chat(Speaker, &'static str),
     Suzu(&'static str),
     Courier,

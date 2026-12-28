@@ -5,6 +5,13 @@ use super::Step;
 const STICK_DEADZONE: f32 = 0.3;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Setting {
+    Music,
+    Effects,
+    Shake,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Deed {
     Left,
     Right,
@@ -15,10 +22,11 @@ pub enum Deed {
     Confirm,
     Pause,
     Quit,
+    Adjust(Setting),
 }
 
 impl Deed {
-    const ALL: [Self; 9] = [
+    const ALL: [Self; 12] = [
         Self::Left,
         Self::Right,
         Self::Jump,
@@ -28,6 +36,9 @@ impl Deed {
         Self::Confirm,
         Self::Pause,
         Self::Quit,
+        Self::Adjust(Setting::Music),
+        Self::Adjust(Setting::Effects),
+        Self::Adjust(Setting::Shake),
     ];
 
     pub fn keys(self) -> impl Iterator<Item = KeyCode> {
@@ -41,20 +52,26 @@ impl Deed {
             Self::Confirm => &[KeyCode::Space, KeyCode::Enter],
             Self::Pause => &[KeyCode::Escape],
             Self::Quit => &[KeyCode::Backspace],
+            Self::Adjust(Setting::Music) => &[KeyCode::KeyM],
+            Self::Adjust(Setting::Effects) => &[KeyCode::KeyV],
+            Self::Adjust(Setting::Shake) => &[KeyCode::KeyR],
         };
         keys.iter().copied()
     }
 
-    fn button(self) -> Option<GamepadButton> {
+    pub(super) fn button(self) -> GamepadButton {
         match self {
-            Self::Left => Some(GamepadButton::DPadLeft),
-            Self::Right => Some(GamepadButton::DPadRight),
-            Self::Jump | Self::Confirm => Some(GamepadButton::South),
-            Self::Slide => Some(GamepadButton::East),
-            Self::Slash => Some(GamepadButton::West),
-            Self::Throw => Some(GamepadButton::North),
-            Self::Pause => Some(GamepadButton::Start),
-            Self::Quit => None,
+            Self::Left => GamepadButton::DPadLeft,
+            Self::Right => GamepadButton::DPadRight,
+            Self::Jump | Self::Confirm => GamepadButton::South,
+            Self::Slide => GamepadButton::East,
+            Self::Slash => GamepadButton::West,
+            Self::Throw => GamepadButton::North,
+            Self::Pause => GamepadButton::Start,
+            Self::Quit => GamepadButton::Select,
+            Self::Adjust(Setting::Music) => GamepadButton::DPadUp,
+            Self::Adjust(Setting::Effects) => GamepadButton::DPadDown,
+            Self::Adjust(Setting::Shake) => GamepadButton::LeftTrigger,
         }
     }
 }
@@ -70,6 +87,7 @@ pub struct Controls {
     pub confirm: bool,
     pub pause: bool,
     pub quit: bool,
+    pub adjust: Option<Setting>,
 }
 
 impl Controls {
@@ -92,6 +110,7 @@ impl Controls {
             Deed::Confirm => self.confirm = true,
             Deed::Pause => self.pause = true,
             Deed::Quit => self.quit = true,
+            Deed::Adjust(setting) => self.adjust = Some(setting),
         }
     }
 
@@ -106,13 +125,72 @@ impl Controls {
             Deed::Confirm => self.confirm,
             Deed::Pause => self.pause,
             Deed::Quit => self.quit,
+            Deed::Adjust(setting) => self.adjust == Some(setting),
         }
     }
 }
 
+#[derive(Resource, Debug, Default, PartialEq, Eq, Clone, Copy)]
+pub enum Device {
+    #[default]
+    Keyboard,
+    Gamepad,
+}
+
+#[derive(Component)]
+pub struct Prompt(pub &'static str, pub &'static str);
+
+fn show_prompts(device: Res<Device>, mut prompts: Query<(&Prompt, &mut Text2d)>) {
+    for (prompt, mut text) in &mut prompts {
+        let words = match *device {
+            Device::Keyboard => prompt.0,
+            Device::Gamepad => prompt.1,
+        };
+        if text.0 != words {
+            text.0 = words.to_owned();
+        }
+    }
+}
+
+fn detect_device(
+    keys: Res<ButtonInput<KeyCode>>,
+    mouse: Res<ButtonInput<MouseButton>>,
+    pads: Query<&Gamepad>,
+    mut device: ResMut<Device>,
+    mut stick: Local<f32>,
+) {
+    let direction = stick_direction(&pads);
+    let moved = direction != 0.0 && *stick != direction;
+    *stick = direction;
+    if pads.is_empty()
+        || mouse.just_pressed(MouseButton::Left)
+        || keys.get_just_pressed().next().is_some()
+    {
+        device.set_if_neq(Device::Keyboard);
+    } else if moved
+        || pads
+            .iter()
+            .any(|pad| pad.get_just_pressed().next().is_some())
+    {
+        device.set_if_neq(Device::Gamepad);
+    }
+}
+
+fn stick_direction(pads: &Query<&Gamepad>) -> f32 {
+    pads.iter()
+        .map(|pad| pad.left_stick().x)
+        .find(|x| x.abs() > STICK_DEADZONE)
+        .map_or(0.0, f32::signum)
+}
+
 pub fn plugin(app: &mut App) {
     app.init_resource::<Controls>()
-        .add_systems(Update, read_controls.in_set(Step::Sense));
+        .init_resource::<Device>()
+        .add_systems(Update, (read_controls, detect_device).in_set(Step::Sense))
+        .add_systems(
+            PostUpdate,
+            show_prompts.before(bevy::transform::TransformSystems::Propagate),
+        );
 }
 
 pub fn read_controls(
@@ -122,14 +200,10 @@ pub fn read_controls(
 ) {
     *controls = Controls::default();
     for deed in Deed::ALL {
-        let is_held = keys.any_pressed(deed.keys())
-            || gamepads
-                .iter()
-                .any(|pad| deed.button().is_some_and(|button| pad.pressed(button)));
+        let is_held =
+            keys.any_pressed(deed.keys()) || gamepads.iter().any(|pad| pad.pressed(deed.button()));
         let is_fresh = keys.any_just_pressed(deed.keys())
-            || gamepads
-                .iter()
-                .any(|pad| deed.button().is_some_and(|button| pad.just_pressed(button)));
+            || gamepads.iter().any(|pad| pad.just_pressed(deed.button()));
         if is_held {
             controls.hold(deed);
         }
@@ -137,14 +211,15 @@ pub fn read_controls(
             controls.press(deed);
         }
     }
-    if keys.any_pressed(Deed::Left.keys()) && keys.any_pressed(Deed::Right.keys()) {
-        controls.direction = 0.0;
-    }
-    for pad in &gamepads {
-        if pad.left_stick().x.abs() > STICK_DEADZONE {
-            controls.direction = pad.left_stick().x.signum();
-        }
-    }
+    let left = keys.any_pressed(Deed::Left.keys());
+    let right = keys.any_pressed(Deed::Right.keys());
+    controls.direction = match (left, right) {
+        (true, true) => 0.0,
+        (true, false) => -1.0,
+        (false, true) => 1.0,
+        _ if controls.direction == 0.0 => stick_direction(&gamepads),
+        _ => controls.direction,
+    };
 }
 
 #[cfg(test)]
@@ -159,5 +234,43 @@ mod tests {
             controls.press(deed);
             assert!(controls.is_doing(deed), "{deed:?} was lost");
         }
+    }
+
+    #[test]
+    fn controller_and_keyboard_can_trade_places_without_restarting() {
+        let mut app = App::new();
+        app.init_resource::<ButtonInput<KeyCode>>()
+            .init_resource::<ButtonInput<MouseButton>>()
+            .add_plugins(plugin);
+        let mut pad = Gamepad::default();
+        pad.digital_mut().press(GamepadButton::Select);
+        app.world_mut().spawn(pad);
+        app.update();
+        assert_eq!(*app.world().resource::<Device>(), Device::Gamepad);
+        assert!(app.world().resource::<Controls>().quit);
+        app.world_mut()
+            .resource_mut::<ButtonInput<KeyCode>>()
+            .press(KeyCode::Space);
+        app.update();
+        assert_eq!(*app.world().resource::<Device>(), Device::Keyboard);
+        assert!(app.world().resource::<Controls>().confirm);
+    }
+
+    #[test]
+    fn held_stick_cannot_steer_against_keyboard_input() {
+        let mut app = App::new();
+        app.init_resource::<Controls>()
+            .init_resource::<ButtonInput<KeyCode>>()
+            .add_systems(Update, read_controls);
+        let mut pad = Gamepad::default();
+        pad.analog_mut().set(GamepadAxis::LeftStickX, 0.8);
+        app.world_mut().spawn(pad);
+        app.update();
+        assert_eq!(app.world().resource::<Controls>().direction, 1.0);
+        app.world_mut()
+            .resource_mut::<ButtonInput<KeyCode>>()
+            .press(KeyCode::KeyA);
+        app.update();
+        assert_eq!(app.world().resource::<Controls>().direction, -1.0);
     }
 }

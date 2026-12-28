@@ -1,6 +1,6 @@
 use bevy::prelude::*;
 
-use super::arena::{ARENA_LEFT, Boss, Fight, Temper};
+use super::arena::{ARENA_LEFT, ArenaProp, Boss, Fight, Temper};
 use super::body::Body;
 use super::cast::Speaker;
 use super::effects::{Burst, Shake};
@@ -262,13 +262,14 @@ fn scheme(
         Some(Cue::Lob) => {
             let chest = target.translation.truncate() + Vec2::Y * 40.0;
             let velocity = parcel::lob(lid, chest, LOB_AIRTIME);
-            parcel::throw(
+            let parcel = parcel::throw(
                 &mut commands,
                 &gallery.keep.hot_rice,
                 lid,
                 velocity,
                 parcel::LOB_WEIGHT,
             );
+            commands.entity(parcel).insert(ArenaProp);
             bursts.write(Burst::Steam(lid));
             sounds.write(Sound::Firework);
         }

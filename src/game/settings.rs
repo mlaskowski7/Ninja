@@ -1,0 +1,151 @@
+use bevy::prelude::*;
+
+use super::controls::{Controls, Deed, Prompt, Setting};
+use super::gallery::Gallery;
+use super::keycaps::{CapSize, Keycap, cap};
+use super::sound::Sound;
+use super::text::label;
+use super::{Screen, Step, is_awake};
+
+const FULL: u8 = 4;
+
+#[derive(Resource, Clone, Copy, PartialEq, Eq, Debug)]
+pub struct Settings {
+    music: u8,
+    effects: u8,
+    shake: u8,
+}
+
+impl Default for Settings {
+    fn default() -> Self {
+        Self {
+            music: FULL,
+            effects: FULL,
+            shake: FULL,
+        }
+    }
+}
+
+impl Settings {
+    fn level(&self, setting: Setting) -> u8 {
+        match setting {
+            Setting::Music => self.music,
+            Setting::Effects => self.effects,
+            Setting::Shake => self.shake,
+        }
+    }
+
+    pub fn multiplier(&self, setting: Setting) -> f32 {
+        f32::from(self.level(setting)) / f32::from(FULL)
+    }
+
+    fn cycle(&mut self, setting: Setting) {
+        let value = match setting {
+            Setting::Music => &mut self.music,
+            Setting::Effects => &mut self.effects,
+            Setting::Shake => &mut self.shake,
+        };
+        *value = value.checked_sub(1).unwrap_or(FULL);
+    }
+
+    pub fn to_text(self) -> String {
+        format!("{} {} {}\n", self.music, self.effects, self.shake)
+    }
+
+    pub fn from_text(text: &str) -> Option<Self> {
+        let mut words = text.split_whitespace();
+        let mut level = || words.next()?.parse().ok().filter(|value| *value <= FULL);
+        let settings = Self {
+            music: level()?,
+            effects: level()?,
+            shake: level()?,
+        };
+        words.next().is_none().then_some(settings)
+    }
+}
+
+pub fn plugin(app: &mut App) {
+    app.add_systems(
+        Update,
+        (adjust, refresh)
+            .chain()
+            .in_set(Step::Show)
+            .run_if(in_state(Screen::Playing))
+            .run_if(not(is_awake)),
+    );
+}
+
+fn adjust(
+    controls: Res<Controls>,
+    mut settings: ResMut<Settings>,
+    mut sounds: MessageWriter<Sound>,
+) {
+    if let Some(setting) = controls.adjust {
+        settings.cycle(setting);
+        if setting == Setting::Effects {
+            sounds.write(Sound::Confirm);
+        }
+    }
+}
+
+pub fn place(card: &mut ChildSpawnerCommands, gallery: &Gallery) {
+    for (x, setting, title, prompt) in [
+        (-200.0, Setting::Music, "Music", Prompt("M", "D-pad up")),
+        (0.0, Setting::Effects, "Effects", Prompt("V", "D-pad down")),
+        (200.0, Setting::Shake, "Shake", Prompt("R", "Left bumper")),
+    ] {
+        card.spawn(label(title, 22.0, vec3(x, 115.0, 1.0)));
+        card.spawn((
+            cap(gallery, Deed::Adjust(setting), CapSize::Wide, ""),
+            Transform::from_xyz(x, 74.0, 1.0),
+        ));
+        card.spawn((prompt, label("", 17.0, vec3(x, 34.0, 1.0))));
+    }
+}
+
+fn refresh(
+    settings: Res<Settings>,
+    keys: Query<(&Keycap, &Children)>,
+    mut labels: Query<&mut Text2d>,
+) {
+    for (key, children) in &keys {
+        let Deed::Adjust(setting) = key.deed else {
+            continue;
+        };
+        let level = settings.level(setting);
+        let words = ["Off", "25%", "50%", "75%", "100%"][usize::from(level)];
+        for child in children {
+            let Ok(mut label) = labels.get_mut(*child) else {
+                continue;
+            };
+            if label.0 != words {
+                label.0 = words.to_owned();
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn muting_one_channel_preserves_the_others_and_wraps_back_to_full() {
+        let mut settings = Settings::default();
+        for _ in 0..FULL {
+            settings.cycle(Setting::Music);
+        }
+        assert_eq!(settings.multiplier(Setting::Music), 0.0);
+        assert_eq!(settings.multiplier(Setting::Effects), 1.0);
+        assert_eq!(Settings::from_text(&settings.to_text()), Some(settings));
+        settings.cycle(Setting::Music);
+        assert_eq!(settings, Settings::default());
+    }
+
+    #[test]
+    fn invalid_levels_are_rejected() {
+        for text in ["1 1", "4 5 0", "0 -1 4", "1 2 3 4"] {
+            assert_eq!(Settings::from_text(text), None);
+        }
+    }
+}

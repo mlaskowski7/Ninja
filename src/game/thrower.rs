@@ -228,7 +228,7 @@ fn tumble(
     mut throwers: Query<(&Thrower, &mut Body, &mut Transform, &Children)>,
     mut puppets: Query<(&mut Puppet, &mut Rig)>,
 ) {
-    let seconds = time.delta_secs().min(1.0 / 30.0);
+    let seconds = time.delta_secs();
     for (thrower, mut body, mut transform, children) in &mut throwers {
         body.velocity.y -= GRAVITY * seconds;
         body.velocity.x -= body.velocity.x * (FRICTION * seconds).min(1.0);

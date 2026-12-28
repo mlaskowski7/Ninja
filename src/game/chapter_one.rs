@@ -16,7 +16,13 @@ fn stroll_out_of_the_village(course: Course) -> Course {
     course
         .ground(1500.0)
         .with(Thing::NoodleStand, 170.0)
-        .with(Thing::Sign("Arrows or A D to run\nSpace to jump"), 440.0)
+        .with(
+            Thing::Lesson(
+                "Arrows or A D to run\nSpace to jump",
+                "Stick or D-pad to run\nBottom to jump",
+            ),
+            440.0,
+        )
         .with(
             Thing::Chat(
                 Hero,
@@ -27,7 +33,10 @@ fn stroll_out_of_the_village(course: Course) -> Course {
         .fish_cake_row(560.0, 40.0, 5)
         .with(Thing::Sawhorse, 900.0)
         .fish_cake_arc(810.0, 110.0, 5)
-        .with(Thing::Sign("J or X to slash"), 1100.0)
+        .with(
+            Thing::Lesson("J or X to slash", "Left button to slash"),
+            1100.0,
+        )
         .with(Thing::Hungry(Grandpa), 1340.0)
 }
 
@@ -49,7 +58,10 @@ fn first_leaps(course: Course) -> Course {
         .gap(170.0)
         .climb(60.0)
         .ground(760.0)
-        .with(Thing::Sign("Down or S to slide"), 150.0)
+        .with(
+            Thing::Lesson("Down or S to slide", "Right button to slide"),
+            150.0,
+        )
         .with(Thing::HangingLog, 430.0)
         .fish_cake_row(360.0, 24.0, 4)
         .with(Thing::Hungry(Kid), 690.0)
@@ -76,7 +88,13 @@ fn chopstick_grove(course: Course) -> Course {
             ),
             260.0,
         )
-        .with(Thing::Sign("K or C to throw\nchopsticks"), 640.0)
+        .with(
+            Thing::Lesson(
+                "K or C to throw\nchopsticks",
+                "Top button to throw\nchopsticks",
+            ),
+            640.0,
+        )
         .with(Thing::Hungry(Grandpa), 860.0)
         .with(Thing::Hungry(Granny), 960.0)
         .ledge(1060.0, 130.0, 260.0)

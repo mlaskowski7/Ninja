@@ -6,7 +6,7 @@ use super::cast::{
     spawn_shogun,
 };
 use super::chapter::Chapter;
-use super::controls::Controls;
+use super::controls::{Controls, Prompt};
 use super::gallery::Gallery;
 use super::script::{Actor, Light, Line, Prop, Scene};
 use super::sound::Sound;
@@ -126,7 +126,13 @@ fn show_card(mut commands: Commands, gallery: Res<Gallery>, gaze: Res<Gaze>, tal
         ))
         .with_children(|card| {
             card.spawn((Words, handwriting("", 27.0, vec3(text_left, text_top, 1.0))));
-            card.spawn(label("Space or click", 20.0, vec3(430.0, -100.0, 1.0)));
+            card.spawn((
+                Prompt(
+                    "Space or click to read     Esc to skip",
+                    "Bottom button to read     Start to skip",
+                ),
+                label("", 20.0, vec3(0.0, -100.0, 1.0)),
+            ));
             if !is_narrated {
                 card.spawn(handwriting(
                     speaker.name(),
@@ -227,6 +233,10 @@ fn leaf_through(
     mut screen: ResMut<NextState<Screen>>,
     mut sounds: MessageWriter<Sound>,
 ) {
+    if controls.pause {
+        screen.set(tale.next);
+        return;
+    }
     if !controls.confirm {
         return;
     }

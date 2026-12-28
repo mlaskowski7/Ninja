@@ -43,19 +43,27 @@ pub fn lob(from: Vec2, target: Vec2, airtime: f32) -> Vec2 {
     across + Vec2::Y * LOB_WEIGHT * airtime / 2.0
 }
 
-pub fn throw(commands: &mut Commands, picture: &Picture, from: Vec2, velocity: Vec2, weight: f32) {
-    commands.spawn((
-        Parcel {
-            velocity,
-            weight,
-            left: FLIGHT_SECONDS,
-            is_returned: false,
-        },
-        Hazard { size: SIZE },
-        picture.sprite(),
-        Transform::from_translation(from.extend(12.0)),
-        DespawnOnExit(Screen::Playing),
-    ));
+pub fn throw(
+    commands: &mut Commands,
+    picture: &Picture,
+    from: Vec2,
+    velocity: Vec2,
+    weight: f32,
+) -> Entity {
+    commands
+        .spawn((
+            Parcel {
+                velocity,
+                weight,
+                left: FLIGHT_SECONDS,
+                is_returned: false,
+            },
+            Hazard { size: SIZE },
+            picture.sprite(),
+            Transform::from_translation(from.extend(12.0)),
+            DespawnOnExit(Screen::Playing),
+        ))
+        .id()
 }
 
 fn fly(
@@ -166,5 +174,46 @@ mod tests {
             spot += velocity * 0.001;
         }
         assert!(spot.distance(target) < 2.0);
+    }
+
+    #[test]
+    fn point_blank_parry_prevents_contact_damage_in_the_same_frame() {
+        let mut app = App::new();
+        app.init_resource::<HitStop>()
+            .add_message::<Burst>()
+            .add_message::<Sound>()
+            .add_message::<Whisper>()
+            .add_message::<super::super::combat::Bump>()
+            .add_systems(
+                Update,
+                (return_to_sender, super::super::pickups::stumble).chain(),
+            );
+        let mut hero = Hero::default();
+        hero.action = Action::Slashing {
+            elapsed: 0.05,
+            swing: 0,
+        };
+        app.world_mut()
+            .spawn((hero, Hero::body(), Transform::default()));
+        let parcel = app
+            .world_mut()
+            .spawn((
+                Parcel {
+                    velocity: Vec2::NEG_X,
+                    left: 1.0,
+                    weight: 0.0,
+                    is_returned: false,
+                },
+                Hazard { size: SIZE },
+                Transform::from_xyz(10.0, 40.0, 0.0),
+            ))
+            .id();
+        app.update();
+        assert!(app.world().get::<Hazard>(parcel).is_none());
+        assert!(
+            app.world()
+                .resource::<Messages<super::super::combat::Bump>>()
+                .is_empty()
+        );
     }
 }

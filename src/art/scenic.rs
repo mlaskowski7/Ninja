@@ -17,6 +17,10 @@ pub struct ScenicArt {
     pub teacup: Canvas,
     pub small_key: Canvas,
     pub wide_key: Canvas,
+    pub south: Canvas,
+    pub north: Canvas,
+    pub west: Canvas,
+    pub east: Canvas,
     pub pot: Canvas,
     pub chat_panel: Canvas,
     pub auntie: Canvas,
@@ -34,6 +38,10 @@ impl ScenicArt {
             teacup: teacup(),
             small_key: key_cap(50.0),
             wide_key: key_cap(124.0),
+            south: pad_button((0, 1)),
+            north: pad_button((0, -1)),
+            west: pad_button((-1, 0)),
+            east: pad_button((1, 0)),
             pot: pot(),
             chat_panel: chat_panel(),
             auntie: auntie(),
@@ -181,6 +189,24 @@ fn teacup() -> Canvas {
     canvas.toon(&cup, STEEL);
     canvas.toon(&Shape::ellipse((0.0, -9.0), (13.0, 4.0)), TEA);
     canvas
+}
+
+fn pad_button(active: (i8, i8)) -> Canvas {
+    let mut pad = Canvas::centered(50.0, 50.0);
+    pad.toon(&Shape::circle((0.0, 0.0), 22.0), HOOD_DARK);
+    for (x, y) in [(-1, 0), (1, 0), (0, -1), (0, 1)] {
+        let center = (f32::from(x) * 11.5, f32::from(y) * 11.5);
+        if (x, y) == active {
+            pad.fill(&Shape::circle(center, 8.0), rgb(GOLD));
+            pad.fill(
+                &Shape::circle((center.0 - 2.0, center.1 - 2.0), 2.4),
+                rgb(WHITE),
+            );
+        } else {
+            pad.stroke(&Shape::circle(center, 4.0), rgb(STEEL), 2.0);
+        }
+    }
+    pad
 }
 
 fn key_cap(width: f32) -> Canvas {

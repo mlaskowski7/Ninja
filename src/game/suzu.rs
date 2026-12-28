@@ -1,6 +1,6 @@
 use bevy::prelude::*;
 
-use super::arena::{ARENA_LEFT, ARENA_RIGHT, Boss, Fight, Temper};
+use super::arena::{ARENA_LEFT, ARENA_RIGHT, ArenaProp, Boss, Fight, Temper};
 use super::body::{Body, Solids};
 use super::cast::Speaker;
 use super::combat::{Bump, slash_area};
@@ -258,7 +258,8 @@ fn scheme(
             let from = feet + vec2(suzu.facing * 30.0, 45.0);
             let chest = target.translation.truncate() + Vec2::Y * 40.0;
             let velocity = (chest - from).normalize_or(Vec2::NEG_Y) * PARCEL_SPEED;
-            parcel::throw(&mut commands, &gallery.town.parcel, from, velocity, 0.0);
+            let parcel = parcel::throw(&mut commands, &gallery.town.parcel, from, velocity, 0.0);
+            commands.entity(parcel).insert(ArenaProp);
             sounds.write(Sound::Throw);
         }
         Some(Cue::Dash) => {
@@ -325,7 +326,7 @@ fn prowl(
         body.velocity = Vec2::ZERO;
         return;
     }
-    let seconds = time.delta_secs().min(1.0 / 30.0);
+    let seconds = time.delta_secs();
     let distance = (hero.translation.x - transform.translation.x).abs();
     body.velocity.x = if boss.fight == Fight::On {
         suzu.walk(distance)

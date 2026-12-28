@@ -8,6 +8,7 @@ use super::chat::Chat;
 use super::effects::{Burst, HitStop, Shake};
 use super::foe::Foe;
 use super::hero::Hero;
+use super::shogun::Shogun;
 use super::sound::{Sound, Tune};
 use super::stage::Rewind;
 use super::text::label;
@@ -62,6 +63,9 @@ struct Bar;
 #[derive(Component, Debug)]
 struct BarFill;
 
+#[derive(Component)]
+struct BossName;
+
 impl Boss {
     pub fn new(home: Vec2, title: &'static str) -> Self {
         Self {
@@ -103,6 +107,7 @@ pub fn plugin(app: &mut App) {
         (burst_out, win, start_over)
             .chain()
             .after(super::combat::serve_foes)
+            .before(super::combat::bump_hero)
             .in_set(Step::Fight),
     )
     .add_systems(Update, pin_bar.in_set(Step::Show));
@@ -150,6 +155,7 @@ fn burst_out(mut commands: Commands, boss: Single<(&Boss, &Foe, &mut Temper)>) {
 
 fn win(
     mut commands: Commands,
+    mut hero: Single<&mut Hero>,
     boss: Single<(&mut Boss, &Foe, &Transform)>,
     props: Query<Entity, With<ArenaProp>>,
     mut solids: ResMut<Solids>,
@@ -163,6 +169,8 @@ fn win(
         return;
     }
     boss.fight = Fight::Won;
+    // The last serving wins even if a fist or wave connects in this frame.
+    hero.mercy = hero.mercy.max(0.35);
     boss.open_walls(&mut solids);
     clear(&mut commands, &props);
     let feet = transform.translation.truncate();
@@ -218,16 +226,74 @@ fn spawn_bar(commands: &mut Commands, title: &'static str) {
                 Anchor::CENTER_LEFT,
                 Transform::from_xyz(-BAR_SIZE.x / 2.0, 0.0, 0.1),
             ));
-            bar.spawn(label(title, 22.0, vec3(0.0, 28.0, 0.2)));
+            bar.spawn((BossName, label(title, 22.0, vec3(0.0, 28.0, 0.2))));
         });
 }
 
 fn pin_bar(
     gaze: Res<Gaze>,
-    foe: Single<&Foe, With<Boss>>,
+    boss: Single<(&Foe, Has<Shogun>), With<Boss>>,
+    mut name: Single<&mut Text2d, With<Boss>>,
     mut bar: Single<&mut Transform, With<Bar>>,
     mut fill: Single<&mut Sprite, With<BarFill>>,
 ) {
+    let (foe, is_shogun) = *boss;
+    if is_shogun {
+        let prompt = if foe.is_guarded {
+            "Kurogane   /   Guard up! Bat back the rice"
+        } else {
+            "Kurogane   /   Overheated! Slash now"
+        };
+        if name.0 != prompt {
+            name.0 = prompt.to_owned();
+        }
+        fill.color = if foe.is_guarded {
+            Color::srgb(0.65, 0.73, 0.9)
+        } else {
+            Color::srgb(1.0, 0.74, 0.15)
+        };
+    }
     bar.translation = (gaze.0 + Vec2::Y * BAR_RISE).extend(bar.translation.z);
     fill.custom_size = Some(vec2(BAR_SIZE.x * foe.hunger(), BAR_SIZE.y));
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::game::combat::{Bump, bump_hero};
+    use crate::game::foe::Grit;
+    use crate::game::hero::MAX_ONIGIRI;
+
+    #[test]
+    fn final_serving_cancels_the_last_hit_and_clears_the_arena() {
+        let mut app = App::new();
+        app.init_resource::<HitStop>()
+            .init_resource::<Shake>()
+            .init_resource::<Solids>()
+            .add_message::<Bump>()
+            .add_message::<Burst>()
+            .add_message::<Tune>()
+            .add_message::<Sound>()
+            .add_systems(Update, (win, bump_hero).chain());
+        let world = app.world_mut();
+        let player = world
+            .spawn((Hero::default(), Hero::body(), Transform::default()))
+            .id();
+        let shot = world.spawn(ArenaProp).id();
+        let mut boss = Boss::new(Vec2::ZERO, "Boss");
+        boss.fight = Fight::On;
+        world.resource_mut::<Solids>().0.extend(boss.walls());
+        let mut foe = Foe::new(1, Grit::Steadfast);
+        foe.feed(1);
+        world.spawn((boss, foe, Transform::default()));
+        world.write_message(Bump { from: Vec2::X });
+        app.update();
+        let world = app.world();
+        assert_eq!(
+            world.get::<Hero>(player).expect("hero remains").onigiri,
+            MAX_ONIGIRI
+        );
+        assert!(world.get_entity(shot).is_err());
+        assert!(world.resource::<Solids>().0.is_empty());
+    }
 }

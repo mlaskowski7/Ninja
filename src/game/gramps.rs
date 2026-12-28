@@ -206,7 +206,7 @@ fn stomp(
     boss: Single<(&mut Hungry, &mut Body, &mut Transform), With<Gramps>>,
 ) {
     let (mut hungry, mut body, mut transform) = boss.into_inner();
-    let seconds = time.delta_secs().min(1.0 / 30.0);
+    let seconds = time.delta_secs();
     if let Some(speed) = hungry.speed() {
         body.velocity.x = hungry.facing * speed;
     }

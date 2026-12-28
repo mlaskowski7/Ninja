@@ -44,7 +44,7 @@ pub fn plugin(app: &mut App) {
         .add_message::<Bump>()
         .add_systems(
             Update,
-            (draw_crescent, slash, bite, serve_foes, bump_hero)
+            (draw_crescent, slash, serve_foes, bite, bump_hero)
                 .chain()
                 .in_set(Step::Fight),
         )
@@ -150,7 +150,8 @@ pub fn bite(
     }
     let target = body.area(transform.translation.truncate());
     let biter = crowd.iter().find(|(foe, teeth, place)| {
-        foe.is_harmful
+        !foe.is_fed()
+            && foe.is_harmful
             && !target
                 .intersect(teeth.area(place.translation.truncate()))
                 .is_empty()
@@ -175,6 +176,9 @@ pub fn serve_foes(
         let Ok((mut foe, mut body, transform)) = crowd.get_mut(serving.foe) else {
             continue;
         };
+        if foe.is_fed() {
+            continue;
+        }
         if foe.blocks(serving.portion) {
             bursts.write(Burst::Dust(
                 transform.translation.truncate() + Vec2::Y * 50.0,
@@ -196,7 +200,7 @@ pub fn serve_foes(
     }
 }
 
-fn bump_hero(
+pub(super) fn bump_hero(
     mut bumps: MessageReader<Bump>,
     player: Single<(&mut Hero, &mut Body, &Transform)>,
     mut stop: ResMut<HitStop>,
@@ -235,5 +239,40 @@ fn fade_crescents(
         }
         sprite.color.set_alpha(crescent.left / CRESCENT_SECONDS);
         transform.scale *= 1.0 + 1.4 * time.delta_secs();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::game::foe::Grit;
+
+    #[test]
+    fn two_hits_in_one_frame_feed_only_one_guest() {
+        let mut app = App::new();
+        app.add_message::<Serve>()
+            .add_message::<Burst>()
+            .add_message::<Sound>()
+            .init_resource::<Journey>()
+            .init_resource::<HitStop>()
+            .init_resource::<Shake>()
+            .add_systems(Update, serve_foes);
+        let foe = app
+            .world_mut()
+            .spawn((
+                Foe::new(1, Grit::Flinches),
+                Body::new(30.0, 80.0),
+                Transform::default(),
+            ))
+            .id();
+        for portion in [1, 2] {
+            app.world_mut().write_message(Serve {
+                foe,
+                portion,
+                push: Vec2::ZERO,
+            });
+        }
+        app.update();
+        assert_eq!(app.world().resource::<Journey>().fed, 1);
     }
 }

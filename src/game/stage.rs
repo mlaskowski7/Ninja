@@ -52,7 +52,7 @@ pub fn plugin(app: &mut App) {
         );
 }
 
-fn build_stage(
+pub(super) fn build_stage(
     mut commands: Commands,
     chapter: Res<Chapter>,
     gallery: Res<Gallery>,
@@ -202,6 +202,12 @@ fn hang_paintings(
 }
 
 fn spawn_hero(commands: &mut Commands, gallery: &Gallery) {
+    commands.spawn((
+        super::puppet::Shadow,
+        gallery.items.shadow.sprite(),
+        Transform::default(),
+        DespawnOnExit(Screen::Playing),
+    ));
     commands
         .spawn((
             Hero::default(),
@@ -312,11 +318,14 @@ fn spawn_thing(commands: &mut Commands, gallery: &Gallery, Placement { thing, at
         Thing::BigGramps => gramps::spawn(commands, gallery, at),
         Thing::Stampede => stampede::spawn(commands, gallery, at, stampede::LENGTH),
         Thing::Chase => stampede::spawn(commands, gallery, at, f32::INFINITY),
-        Thing::Sign(words) => {
+        Thing::Sign(words) | Thing::Lesson(words, _) => {
             let entity = place(&items.sign, 98.0, -3.0);
-            commands
-                .entity(entity)
-                .with_child(label(words, 23.0, vec3(0.0, 36.0, 0.1)));
+            commands.entity(entity).with_children(|sign| {
+                let mut text = sign.spawn(label(words, 23.0, vec3(0.0, 36.0, 0.1)));
+                if let Thing::Lesson(_, pad) = thing {
+                    text.insert(super::controls::Prompt(words, pad));
+                }
+            });
         }
         Thing::Chat(speaker, words) => {
             commands.spawn((

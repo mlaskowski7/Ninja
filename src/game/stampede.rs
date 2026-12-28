@@ -105,7 +105,10 @@ impl Stampede {
 
 pub fn plugin(app: &mut App) {
     app.add_systems(Update, (charge, run_along).chain().in_set(Step::Move))
-        .add_systems(Update, (trample, start_over).in_set(Step::Fight));
+        .add_systems(
+            Update,
+            (trample.before(super::combat::bump_hero), start_over).in_set(Step::Fight),
+        );
 }
 
 pub fn spawn(commands: &mut Commands, gallery: &Gallery, at: Vec2, length: f32) {

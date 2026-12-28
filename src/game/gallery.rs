@@ -87,10 +87,10 @@ pictures!(NinjaPictures from NinjaArt {
 pictures!(HungryPictures from HungryArt { head, fed_head, jaw, body, hand, foot });
 pictures!(ItemPictures from ItemArt {
     chopsticks, fish_cake, onigiri, onigiri_eaten, noodle_stand, lantern_glow, sticky_bush,
-    sawhorse, log, slash, spark, steam, leaf, gate, sign, panel, card, shockwave,
+    sawhorse, log, slash, spark, steam, leaf, gate, sign, panel, card, shockwave, shadow, warning, hud,
 });
 pictures!(ScenicPictures from ScenicArt {
-    stone_lantern, boulder, flowers, bunting, drum, cushion, teacup, small_key, wide_key,
+    stone_lantern, boulder, flowers, bunting, drum, cushion, teacup, small_key, wide_key, south, north, west, east,
     pot, chat_panel, auntie,
 });
 pictures!(TownPictures from TownArt { lamp, cat, chimney, laundry, parcel, mortar, fountain });
@@ -102,6 +102,8 @@ pictures!(SceneryPictures from SceneryArt { sky, mountains, hills, grove, foregr
 
 #[derive(Resource, Debug)]
 pub struct Gallery {
+    pub logo: Picture,
+    pub ribbon: Picture,
     pub hero: NinjaPictures,
     pub suzu: NinjaPictures,
     pub courier: NinjaPictures,
@@ -142,6 +144,8 @@ impl FromWorld for Gallery {
             })
             .collect();
         Self {
+            logo: Picture::develop(&crate::art::title(), &mut images),
+            ribbon: Picture::develop(&crate::art::ribbon(), &mut images),
             hero: NinjaPictures::develop(&NinjaArt::paint(Outfit::HERO), &mut images),
             suzu: NinjaPictures::develop(&NinjaArt::paint(Outfit::SUZU), &mut images),
             courier: NinjaPictures::develop(&NinjaArt::paint(Outfit::COURIER), &mut images),

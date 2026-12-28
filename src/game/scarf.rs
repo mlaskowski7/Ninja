@@ -58,7 +58,7 @@ fn tie_scarf(mut commands: Commands, gallery: Res<Gallery>) {
 fn flutter(time: Res<Time>, hero: Single<(&Transform, &Hero)>, mut scarf: Single<&mut Scarf>) {
     let (transform, hero) = *hero;
     let knot = transform.translation.truncate() + vec2(-9.0 * hero.facing, 41.0);
-    let seconds = time.delta_secs().min(1.0 / 30.0);
+    let seconds = time.delta_secs();
     let ripple = (time.elapsed_secs() * 9.0).sin() * 420.0;
     let push = vec2(WIND.x * hero.facing, WIND.y + ripple) * seconds * seconds;
     let Scarf { points, previous } = &mut **scarf;

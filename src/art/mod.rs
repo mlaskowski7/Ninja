@@ -9,7 +9,9 @@ mod palette;
 mod scenery;
 mod scenic;
 mod terrain;
+mod title;
 mod town;
+pub use title::{ribbon, title};
 
 pub use canvas::{Canvas, PIXELS_PER_UNIT, Shape};
 pub use hungry::{HungryArt, Villager};

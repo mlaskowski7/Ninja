@@ -24,7 +24,7 @@ const TEA_SECONDS: f32 = 8.0;
 const AFTER_TEA_SECONDS: f32 = 2.5;
 const RESULTS_SECONDS: f32 = 1.5;
 const ENDLESS_ENOUGH: f32 = 14_000.0;
-const PATIENCE_SECONDS: f32 = 75.0;
+const PATIENCE_SECONDS: f32 = 90.0;
 const BOSS_SIGHT: f32 = 800.0;
 const GUARD_DISTANCE: f32 = 420.0;
 const BOSS_REACH: f32 = 330.0;
@@ -113,19 +113,38 @@ impl Scene {
 #[derive(Resource)]
 struct Film(Handle<Image>);
 
-fn main() -> AppExit {
-    let scene = Scene::requested();
-    fs::create_dir_all(scene.folder()).expect("the target folder is writable");
-    App::new()
-        .add_plugins(GamePlugin {
+fn prepare(app: &mut App, scene: Scene) {
+    if env::args().any(|arg| arg == "--fast") {
+        app.add_plugins(GamePlugin::simulation).insert_resource(
+            bevy::time::TimeUpdateStrategy::ManualDuration(std::time::Duration::from_secs_f64(
+                1.0 / 60.0,
+            )),
+        );
+    } else {
+        fs::create_dir_all(scene.folder()).expect("the target folder is writable");
+        app.add_plugins(GamePlugin {
             presence: Presence::Hidden,
         })
-        .insert_resource(scene)
-        .insert_resource(scene.chapter())
         .insert_resource(PhotoTimer(Timer::from_seconds(
             PHOTO_EVERY_SECONDS,
             TimerMode::Repeating,
         )))
+        .add_systems(PostStartup, load_film)
+        .add_systems(Update, take_photo);
+    }
+    if let Some(seed) = env::args().find_map(|arg| arg.strip_prefix("--seed=").map(str::to_owned)) {
+        app.insert_resource(ninja::game::RoadSeed(
+            seed.parse().expect("--seed needs a positive integer"),
+        ));
+    }
+}
+
+fn main() -> AppExit {
+    let scene = Scene::requested();
+    let mut app = App::new();
+    prepare(&mut app, scene);
+    app.insert_resource(scene)
+        .insert_resource(scene.chapter())
         .add_systems(
             Update,
             (
@@ -140,8 +159,7 @@ fn main() -> AppExit {
                 .after(read_controls)
                 .in_set(Step::Sense),
         )
-        .add_systems(PostStartup, load_film)
-        .add_systems(Update, (take_photo, give_up))
+        .add_systems(Update, give_up)
         .add_systems(Update, stop_at_scene_end.run_if(in_state(Screen::Playing)))
         .add_systems(
             PreUpdate,
@@ -215,7 +233,14 @@ fn enjoy_tea(
     mut exit: MessageWriter<AppExit>,
 ) {
     let before = *elapsed;
-    *elapsed += time.delta_secs();
+    *elapsed += time.delta_secs().min(0.1);
+    if (TEA_AFTER_SECONDS + 0.1..TEA_AFTER_SECONDS + TEA_SECONDS).contains(&before)
+        && !clock.is_paused()
+    {
+        error!("the tea break did not pause the game");
+        exit.write(AppExit::error());
+        return;
+    }
     let is_due = |moment: f32| before < moment && *elapsed >= moment;
     let standing_up = TEA_AFTER_SECONDS + TEA_SECONDS;
     keys.release(KeyCode::Escape);
@@ -294,7 +319,7 @@ fn play(
     crowd: Query<(&Foe, Option<&Hungry>, &Transform), With<Body>>,
     hazards: Query<(&Hazard, &Transform)>,
     fireworks: Query<(&Firework, &Transform)>,
-    time: Res<Time>,
+    journey: Res<Journey>,
     mut controls: ResMut<Controls>,
 ) {
     let (hero, body, transform) = *player;
@@ -317,6 +342,7 @@ fn play(
         && !has_floor(&solids.0, feet + Vec2::X * 60.0);
 
     *controls = Controls {
+        pause: controls.pause,
         direction: 1.0,
         is_jump_held: true,
         ..default()
@@ -341,7 +367,7 @@ fn play(
     let is_firework_due = fireworks.iter().any(|(firework, place)| {
         is_ahead(place.translation.x, 150.0)
             && !is_ahead(place.translation.x, 60.0)
-            && firework.seconds_until_roar(time.elapsed_secs()) < 0.8
+            && firework.seconds_until_roar(journey.seconds) < 0.8
     });
     if is_firework_due && body.is_grounded {
         controls.direction = 0.0;
@@ -435,33 +461,47 @@ fn take_photo(
 
 fn celebrate(
     mut commands: Commands,
-    film: Res<Film>,
+    film: Option<Res<Film>>,
     scene: Res<Scene>,
     journey: Res<Journey>,
     time: Res<Time<Real>>,
     mut waited: Local<f32>,
     mut exit: MessageWriter<AppExit>,
 ) {
+    if *scene == Scene::Endless {
+        error!(
+            "caught after {} m, before the Endless Run target",
+            journey.metres()
+        );
+        exit.write(AppExit::error());
+        return;
+    }
     let before = *waited;
-    *waited += time.delta_secs();
-    if before < 0.5 && *waited >= 0.5 {
+    *waited += time.delta_secs().min(0.1);
+    if before < 0.5
+        && *waited >= 0.5
+        && let Some(film) = film
+    {
         let path = format!("{}/results.png", scene.folder());
         commands
             .spawn(Screenshot::image(film.0.clone()))
             .observe(save_to_disk(path));
     }
     if *waited > RESULTS_SECONDS {
-        info!(
-            "the bot delivered the soup after {:.0} seconds with {} faints",
-            time.elapsed_secs(),
-            journey.faints
-        );
+        if *scene == Scene::Caught {
+            info!("the crowd caught the bot at {} m", journey.metres());
+        } else {
+            info!(
+                "the bot delivered the soup after {:.0} seconds with {} faints",
+                journey.seconds, journey.faints
+            );
+        }
         exit.write(AppExit::Success);
     }
 }
 
 fn give_up(
-    time: Res<Time<Real>>,
+    time: Res<Time<Virtual>>,
     player: Query<&Transform, With<Hero>>,
     mut exit: MessageWriter<AppExit>,
 ) {
