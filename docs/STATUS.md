@@ -20,7 +20,6 @@ Updated 2026-12-28.
 - The camera snaps to the player when starting or returning across a long gap.
   The HUD stays still during hits.
 - Mac app bundle with an icon: `tools/bundle_mac.sh`.
-
 - Story scenes, a stampede chase and the Big Gramps boss finish chapter 1.
 - The hero is Kage. Prologue and epilogue are illustrated, Kage and Suzu talk in
   chat boxes during the level.
@@ -32,7 +31,7 @@ Updated 2026-12-28.
 - Chapter 3, the Steam Keep: conveyor belts, steam vents, Kettlebots that lob hot rice,
   the Shogun Kurogane boss fight and the end of the story.
 - Endless Run (`src/game/endless.rs`): random sections are appended ahead of the hero and
-  swept up behind, a stampede chases, score is metres + fish cakes + guests fed.
+  swept up behind, a stampede chases, each metre earns one point, each cake five and each guest ten.
   Fourteen sections include Express Lane, Rooftop Shortcut, Festival Crossing
   and Last Orders. Districts change terrain and decoration.
 - J or the left face button retries a chapter or the same Endless route from
@@ -47,16 +46,22 @@ Updated 2026-12-28.
 - A shadow marks the next landing surface. Steam vents and fireworks show a
   growing warning before firing. The HUD maps noodle stands and the finish,
   or tracks distance, guests and the personal best in Endless Run.
-
 - Keyboard, mouse and controller prompts follow the last input. Use the stick
   or D-pad to choose a chapter, Start or Esc to skip a scene, Select or Backspace
   to return to the title from tea or results. Direction keys take priority
   over a held stick, and button pictures use the same bindings as movement.
-
 - In the tea break, click the controls or press M, V and R to adjust music,
   effects and camera shake independently. Settings live beside the save in
   `settings.txt`. Switching away pauses play until you choose to resume.
   Hidden runs skip the audio device and never read or write either file.
+
+## Verification
+
+- All twelve bot scenes passed off-screen on Linux with Bevy's X11 feature.
+  The three boss runs began at their checkpoints. The Endless Run bot reached
+  350 m. The separate `caught` scene deliberately stops and checks the results.
+- The [README](../README.md) shows the title, a steam warning and the tea
+  controls captured in the game. The controller checks used simulated input.
 
 ## Next
 
