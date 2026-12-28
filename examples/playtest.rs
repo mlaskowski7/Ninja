@@ -310,7 +310,7 @@ fn play(
     crowd: Query<(&Foe, Option<&Hungry>, &Transform), With<Body>>,
     hazards: Query<(&Hazard, &Transform)>,
     fireworks: Query<(&Firework, &Transform)>,
-    time: Res<Time>,
+    journey: Res<Journey>,
     mut controls: ResMut<Controls>,
 ) {
     let (hero, body, transform) = *player;
@@ -358,7 +358,7 @@ fn play(
     let is_firework_due = fireworks.iter().any(|(firework, place)| {
         is_ahead(place.translation.x, 150.0)
             && !is_ahead(place.translation.x, 60.0)
-            && firework.seconds_until_roar(time.elapsed_secs()) < 0.8
+            && firework.seconds_until_roar(journey.seconds) < 0.8
     });
     if is_firework_due && body.is_grounded {
         controls.direction = 0.0;

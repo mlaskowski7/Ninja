@@ -23,21 +23,27 @@ const CHECKPOINT_MARGIN: f32 = 70.0;
 
 type Section = fn(Course) -> Course;
 
-const SECTIONS: [Section; 10] = [
+const SECTIONS: [Section; 14] = [
     fish_cake_hill,
     hungry_corner,
     log_alley,
     drum_leap,
+    express_lane,
     stepping_stones,
     courier_post,
     sticky_corner,
+    rooftop_shortcut,
     kettle_kitchen,
     steam_walk,
+    festival_crossing,
     rush_hour,
+    last_orders,
 ];
 
 #[derive(Resource, Debug)]
-struct Road {
+pub(super) struct Road {
+    seed: u64,
+    retry: bool,
     rng: SmallRng,
     sections: usize,
     latest: Option<usize>,
@@ -46,18 +52,36 @@ struct Road {
 impl Road {
     fn new(seed: u64) -> Self {
         Self {
+            seed,
+            retry: false,
             rng: SmallRng::seed_from_u64(seed),
             sections: 0,
             latest: None,
         }
     }
 
+    pub fn repeat(&mut self) {
+        self.retry = true;
+    }
+
+    fn restart(&mut self) {
+        let seed = if self.retry {
+            self.seed
+        } else {
+            rand::rng().random()
+        };
+        *self = Self::new(seed);
+    }
+
     fn extend(&mut self, course: Course) -> Course {
         let known = (3 + self.sections / SECTIONS_PER_LESSON).min(SECTIONS.len());
-        let mut choice = self.rng.random_range(0..known);
-        if Some(choice) == self.latest {
-            choice = (choice + 1) % known;
-        }
+        let choice = match self.latest {
+            None => self.rng.random_range(0..known),
+            Some(last) => {
+                let draw = self.rng.random_range(0..known - 1);
+                draw + usize::from(draw >= last)
+            }
+        };
         self.latest = Some(choice);
         self.sections += 1;
         let floor = course.floor();
@@ -102,7 +126,7 @@ pub fn first_steps() -> Course {
 }
 
 fn start_road(mut road: ResMut<Road>) {
-    *road = Road::new(rand::rng().random());
+    road.restart();
 }
 
 fn lay_road(
@@ -123,12 +147,24 @@ fn lay_road(
     longer.forget_before(forgotten);
     solids.0.retain(|solid| solid.area.max.x > forgotten);
     solids.0.extend(fresh.solids.iter().copied());
+    let district = district(&fresh, *chapter);
     for solid in &fresh.solids {
-        paint_ahead(&mut commands, *solid, chapter.terrain(0.0));
+        paint_ahead(&mut commands, *solid, district.terrain(0.0));
     }
-    furnish(&mut commands, &gallery, *chapter, &fresh);
+    furnish(&mut commands, &gallery, district, &fresh);
     longer.join(fresh);
     *course = longer;
+}
+
+fn district(course: &Course, fallback: Chapter) -> Chapter {
+    let has = |thing| course.placements.iter().any(|it| it.thing == thing);
+    if has(Thing::Kettlebot) || has(Thing::SteamVent) {
+        Chapter::SteamKeep
+    } else if has(Thing::Courier) || has(Thing::Firework) {
+        Chapter::LanternNight
+    } else {
+        fallback
+    }
 }
 
 fn sweep_road(
@@ -172,7 +208,7 @@ fn finish_run(hero: Single<&Hero>, mut screen: ResMut<NextState<Screen>>) {
 fn fish_cake_hill(course: Course) -> Course {
     course
         .ground(1100.0)
-        .fish_cake_arc(-210.0, 130.0, 5)
+        .fish_cake_arc(-165.0, 130.0, 5)
         .ledge(360.0, 130.0, 260.0)
         .fish_cake_row(400.0, 170.0, 4)
         .with(Thing::Sawhorse, 480.0)
@@ -261,6 +297,63 @@ fn rush_hour(course: Course) -> Course {
         .with(Thing::Onigiri, 1560.0)
 }
 
+fn express_lane(course: Course) -> Course {
+    course
+        .ground(1400.0)
+        .with(
+            Thing::Belt {
+                tiles: 7,
+                speed: 130.0,
+            },
+            250.0,
+        )
+        .with(Thing::HangingLog, 560.0)
+        .fish_cake_row(440.0, 24.0, 6)
+        .with(Thing::Sawhorse, 1040.0)
+        .fish_cake_arc(930.0, 100.0, 6)
+}
+
+fn rooftop_shortcut(course: Course) -> Course {
+    course
+        .ground(1550.0)
+        .ledge(280.0, 125.0, 280.0)
+        .fish_cake_row(315.0, 165.0, 5)
+        .ledge(705.0, 225.0, 300.0)
+        .fish_cake_row(745.0, 265.0, 6)
+        .with(Thing::StickyBush, 520.0)
+        .with(Thing::Courier, 940.0)
+        .with(Thing::Onigiri, 1320.0)
+}
+
+fn festival_crossing(course: Course) -> Course {
+    course
+        .ground(1520.0)
+        .with(Thing::Drum, 350.0)
+        .fish_cake_arc(350.0, 260.0, 7)
+        .with(Thing::Firework, 670.0)
+        .ledge(875.0, 145.0, 285.0)
+        .fish_cake_row(910.0, 185.0, 5)
+        .with(Thing::Hungry(Kid), 1240.0)
+}
+
+fn last_orders(course: Course) -> Course {
+    course
+        .ground(1750.0)
+        .with(Thing::SteamVent, 405.0)
+        .ledge(260.0, 130.0, 305.0)
+        .ledge(690.0, 210.0, 315.0)
+        .fish_cake_row(720.0, 250.0, 6)
+        .with(Thing::Kettlebot, 1120.0)
+        .with(
+            Thing::Belt {
+                tiles: 4,
+                speed: 130.0,
+            },
+            1260.0,
+        )
+        .with(Thing::Onigiri, 1470.0)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -285,6 +378,31 @@ mod tests {
             course = road.extend(course);
             assert_ne!(road.latest, previous);
             previous = road.latest;
+        }
+    }
+
+    #[test]
+    fn replay_rebuilds_every_platform_and_pickup_from_the_same_seed() {
+        let mut road = Road::new(1626);
+        let first = (0..35).fold(first_steps(), |course, _| road.extend(course));
+        road.repeat();
+        road.restart();
+        let replay = (0..35).fold(first_steps(), |course, _| road.extend(course));
+        assert_eq!(first.solids, replay.solids);
+        assert_eq!(first.placements, replay.placements);
+        assert!(!road.retry);
+    }
+
+    #[test]
+    fn newly_added_pickups_are_all_in_the_fresh_section() {
+        let mut road = Road::new(13);
+        let mut course = first_steps();
+        for _ in 0..200 {
+            let end = course.length();
+            let index = course.placements.len();
+            course = road.extend(course);
+            assert!(course.placements[index..].iter().all(|it| it.at.x >= end));
+            course.forget_before(end - MEMORY);
         }
     }
 }

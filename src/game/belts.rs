@@ -37,6 +37,7 @@ pub fn spawn(commands: &mut Commands, gallery: &Gallery, at: Vec2, tiles: u8, sp
             floor: at.y,
             speed,
         },
+        Transform::from_translation(at.extend(0.0)),
         DespawnOnExit(Screen::Playing),
     ));
     for tile in 0..tiles {

@@ -28,6 +28,10 @@ Updated 2026-12-28.
   the Shogun Kurogane boss fight and the end of the story.
 - Endless Run (`src/game/endless.rs`): random sections are appended ahead of the hero and
   swept up behind, a stampede chases, score is metres + fish cakes + guests fed.
+  Fourteen sections include Express Lane, Rooftop Shortcut, Festival Crossing
+  and Last Orders. Districts change terrain and decoration.
+- J or the left face button retries a chapter or the same Endless route from
+  results. Space picks a fresh route in Endless. Trap cycles restart each run.
 - Best results are saved to `~/Library/Application Support/Ninja/save.txt`
   (`src/game/save.rs`). Hidden runs never read or write it.
 - Daylight and ground colours change along the level.
@@ -47,7 +51,7 @@ Updated 2026-12-28.
 ## Next
 
 1. Balance everything after the owner has played it.
-2. Ideas: more endless sections.
+2. Try the new high routes and check chase pressure on the moving belts.
 
 ## Known gaps
 

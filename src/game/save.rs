@@ -129,7 +129,7 @@ impl Plugin for SavePlugin {
             .insert_resource(SaveFile(file))
             .add_systems(
                 OnEnter(Screen::Delivered),
-                keep_score.before(super::results::show),
+                keep_score.after(super::results::show),
             );
     }
 }

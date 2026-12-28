@@ -4,7 +4,7 @@ use super::body::Body;
 use super::effects::Burst;
 use super::gallery::{Gallery, Picture};
 use super::hero::Hero;
-use super::pickups::Hazard;
+use super::pickups::{Hazard, Journey};
 use super::puppet::HeroPuppet;
 use super::rig::Rig;
 use super::sound::Sound;
@@ -55,9 +55,9 @@ pub fn plugin(app: &mut App) {
     app.add_systems(Update, (swing, bounce, launch_fireworks).in_set(Step::Move));
 }
 
-fn swing(time: Res<Time>, mut pendulums: Query<(&Pendulum, &mut Transform)>) {
+fn swing(journey: Res<Journey>, mut pendulums: Query<(&Pendulum, &mut Transform)>) {
     for (pendulum, mut transform) in &mut pendulums {
-        let angle = (time.elapsed_secs() * SWING_PACE + pendulum.pivot.x).sin() * SWING_REACH;
+        let angle = (journey.seconds * SWING_PACE + pendulum.pivot.x).sin() * SWING_REACH;
         let hanging = Vec2::from_angle(angle).rotate(Vec2::NEG_Y * pendulum.length);
         transform.translation = (pendulum.pivot + hanging).extend(transform.translation.z);
         transform.rotation = Quat::from_rotation_z(angle);
@@ -149,6 +149,7 @@ fn spawn_geyser(
 }
 
 fn launch_fireworks(
+    journey: Res<Journey>,
     time: Res<Time>,
     hero: Single<&Transform, With<Hero>>,
     mut warnings: Query<
@@ -162,7 +163,7 @@ fn launch_fireworks(
     mut bursts: MessageWriter<Burst>,
     mut sounds: MessageWriter<Sound>,
 ) {
-    let now = time.elapsed_secs();
+    let now = journey.seconds;
     for (mut firework, mut hazard, mut transform, mut visibility) in &mut fireworks {
         let wait = firework.seconds_until_roar(now);
         if let Ok((mut flag, mut shown)) = warnings.get_mut(firework.warning) {

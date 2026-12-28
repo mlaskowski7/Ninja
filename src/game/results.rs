@@ -80,7 +80,14 @@ fn fill_delivery(
             "The End!   Bottom button for title",
         )
     };
-    card.spawn((prompt, label("", 23.0, vec3(0.0, -225.0, 0.2))));
+    card.spawn((prompt, label("", 23.0, vec3(0.0, -215.0, 0.2))));
+    card.spawn((
+        Prompt(
+            "J to retry this chapter",
+            "Left button to retry this chapter",
+        ),
+        label("", 22.0, vec3(0.0, -255.0, 0.2)),
+    ));
 }
 
 fn pin_medal(
@@ -103,7 +110,7 @@ fn pin_medal(
 
 fn fill_run(card: &mut ChildSpawnerCommands, journey: &Journey, save: &Save) {
     let score = journey.score();
-    let headline = if score > 0 && score >= save.best_run {
+    let headline = if score > save.best_run {
         "New record!"
     } else {
         "They got you!"
@@ -122,15 +129,19 @@ fn fill_run(card: &mut ChildSpawnerCommands, journey: &Journey, save: &Save) {
     );
     card.spawn(ink_label(summary, 26.0, vec3(0.0, -40.0, 0.2)));
     card.spawn(ink_label(
-        format!("Best {} points", save.best_run),
+        format!("Best {} points", score.max(save.best_run)),
         26.0,
         vec3(0.0, -95.0, 0.2),
     ));
     card.spawn((
         Prompt(
-            "Space to run again     Backspace for title",
-            "Bottom button to run again     Select for title",
+            "Space for a new route     Backspace for title",
+            "Bottom button for a new route     Select for title",
         ),
-        label("", 23.0, vec3(0.0, -225.0, 0.2)),
+        label("", 23.0, vec3(0.0, -215.0, 0.2)),
+    ));
+    card.spawn((
+        Prompt("J to retry this route", "Left button to retry this route"),
+        label("", 22.0, vec3(0.0, -255.0, 0.2)),
     ));
 }

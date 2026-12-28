@@ -197,6 +197,7 @@ fn depart(chapter: Chapter, tale: &mut Tale, screen: &mut NextState<Screen>) {
 }
 
 fn carry_on(
+    mut road: ResMut<super::endless::Road>,
     controls: Res<Controls>,
     mut chapter: ResMut<Chapter>,
     mut tale: ResMut<Tale>,
@@ -205,6 +206,14 @@ fn carry_on(
 ) {
     if controls.quit {
         screen.set(Screen::Title);
+        return;
+    }
+    if controls.slash {
+        if *chapter == Chapter::EndlessDelivery {
+            road.repeat();
+        }
+        sounds.write(Sound::Confirm);
+        screen.set(Screen::Playing);
         return;
     }
     if !controls.confirm {
