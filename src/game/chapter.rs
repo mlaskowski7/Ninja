@@ -1,6 +1,7 @@
 use bevy::prelude::*;
 
 use super::course::Course;
+use super::i18n::{Language, phrase};
 use super::script::{self, Line};
 use super::{chapter_one, chapter_three, chapter_two, endless};
 use crate::art::TerrainStyle;
@@ -32,12 +33,12 @@ impl Chapter {
         }
     }
 
-    pub fn title(self) -> &'static str {
+    pub fn title(self, language: Language) -> &'static str {
         match self {
-            Self::BambooRoad => "1. Bamboo Road",
-            Self::LanternNight => "2. Lantern Night",
-            Self::SteamKeep => "3. Steam Keep",
-            Self::EndlessDelivery => "Endless Run",
+            Self::BambooRoad => language.text(phrase("1. Bamboo Road", "1. Bambusowy szlak")),
+            Self::LanternNight => language.text(phrase("2. Lantern Night", "2. Noc lampionów")),
+            Self::SteamKeep => language.text(phrase("3. Steam Keep", "3. Twierdza pary")),
+            Self::EndlessDelivery => language.text(phrase("Endless Run", "Bieg bez końca")),
         }
     }
 

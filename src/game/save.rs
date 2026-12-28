@@ -4,6 +4,7 @@ use std::{env, fs, io};
 use bevy::prelude::*;
 
 use super::chapter::Chapter;
+use super::i18n::Language;
 use super::pickups::Journey;
 use super::settings::Settings;
 use super::{Presence, Screen};
@@ -125,12 +126,13 @@ impl Plugin for SavePlugin {
             Presence::Hidden => None,
         };
         let save = file.as_deref().and_then(load).unwrap_or_default();
-        let settings = file
+        let (settings, language) = file
             .as_deref()
             .and_then(|path| fs::read_to_string(path.with_file_name("settings.txt")).ok())
             .and_then(|text| Settings::from_text(&text))
             .unwrap_or_default();
-        app.insert_resource(settings)
+        app.insert_resource(language)
+            .insert_resource(settings)
             .add_systems(Last, keep_settings)
             .insert_resource(save.next_chapter())
             .insert_resource(save)
@@ -156,12 +158,17 @@ fn load(path: &Path) -> Option<Save> {
     save
 }
 
-fn keep_settings(file: Res<SaveFile>, settings: Res<Settings>) {
-    if !settings.is_changed() || settings.is_added() {
+fn keep_settings(file: Res<SaveFile>, settings: Res<Settings>, language: Res<Language>) {
+    let levels_changed = settings.is_changed() && !settings.is_added();
+    let language_changed = language.is_changed() && !language.is_added();
+    if !levels_changed && !language_changed {
         return;
     }
     if let Some(path) = &file.0
-        && let Err(error) = write_text(&path.with_file_name("settings.txt"), &settings.to_text())
+        && let Err(error) = write_text(
+            &path.with_file_name("settings.txt"),
+            &settings.to_text(*language),
+        )
     {
         warn!("could not save settings: {error}");
     }

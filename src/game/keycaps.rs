@@ -263,7 +263,7 @@ pub fn click_caps(
 }
 
 pub fn click_onwards(mouse: Res<ButtonInput<MouseButton>>, mut controls: ResMut<Controls>) {
-    controls.confirm |= mouse.just_pressed(MouseButton::Left);
+    controls.confirm |= !controls.language && mouse.just_pressed(MouseButton::Left);
 }
 
 fn light_up(

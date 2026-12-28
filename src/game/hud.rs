@@ -5,6 +5,7 @@ use super::chapter::Chapter;
 use super::course::{Course, Thing};
 use super::gallery::Gallery;
 use super::hero::{Hero, MAX_ONIGIRI};
+use super::i18n::Language;
 use super::pickups::Journey;
 use super::save::Save;
 use super::text::label;
@@ -141,6 +142,7 @@ fn spawn_route(
     chapter: Res<Chapter>,
     course: Res<Course>,
     save: Res<Save>,
+    language: Res<Language>,
 ) {
     commands
         .spawn((
@@ -159,7 +161,7 @@ fn spawn_route(
                 };
                 panel.spawn(label(record, 20.0, vec3(0.0, -18.0, 0.2)));
             } else {
-                panel.spawn(label(chapter.title(), 22.0, vec3(0.0, 19.0, 0.2)));
+                panel.spawn(label(chapter.title(*language), 22.0, vec3(0.0, 19.0, 0.2)));
                 draw_track(panel, &gallery, &course);
             }
         });

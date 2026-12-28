@@ -2,6 +2,7 @@ use bevy::prelude::*;
 
 use super::controls::{Controls, Deed, Prompt, Setting};
 use super::gallery::Gallery;
+use super::i18n::Language;
 use super::keycaps::{CapSize, Keycap, cap};
 use super::sound::Sound;
 use super::text::label;
@@ -48,11 +49,17 @@ impl Settings {
         *value = value.checked_sub(1).unwrap_or(FULL);
     }
 
-    pub fn to_text(self) -> String {
-        format!("{} {} {}\n", self.music, self.effects, self.shake)
+    pub fn to_text(self, language: Language) -> String {
+        format!(
+            "{} {} {} {}\n",
+            self.music,
+            self.effects,
+            self.shake,
+            language.code()
+        )
     }
 
-    pub fn from_text(text: &str) -> Option<Self> {
+    pub fn from_text(text: &str) -> Option<(Self, Language)> {
         let mut words = text.split_whitespace();
         let mut level = || words.next()?.parse().ok().filter(|value| *value <= FULL);
         let settings = Self {
@@ -60,7 +67,11 @@ impl Settings {
             effects: level()?,
             shake: level()?,
         };
-        words.next().is_none().then_some(settings)
+        let language = match words.next() {
+            None => Language::default(),
+            Some(code) => Language::from_code(code)?,
+        };
+        words.next().is_none().then_some((settings, language))
     }
 }
 
@@ -137,14 +148,24 @@ mod tests {
         }
         assert_eq!(settings.multiplier(Setting::Music), 0.0);
         assert_eq!(settings.multiplier(Setting::Effects), 1.0);
-        assert_eq!(Settings::from_text(&settings.to_text()), Some(settings));
+        assert_eq!(
+            Settings::from_text(&settings.to_text(Language::Polish)),
+            Some((settings, Language::Polish))
+        );
         settings.cycle(Setting::Music);
         assert_eq!(settings, Settings::default());
     }
 
     #[test]
+    fn old_settings_keep_their_levels_and_start_in_english() {
+        let (settings, language) = Settings::from_text("3 0 1\n").expect("three legacy levels");
+        assert_eq!(language, Language::English);
+        assert_eq!(settings.to_text(language), "3 0 1 en\n");
+    }
+
+    #[test]
     fn invalid_levels_are_rejected() {
-        for text in ["1 1", "4 5 0", "0 -1 4", "1 2 3 4"] {
+        for text in ["1 1", "4 5 0", "0 -1 4", "1 2 3 pl extra", "1 2 3 4"] {
             assert_eq!(Settings::from_text(text), None);
         }
     }

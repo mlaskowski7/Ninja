@@ -23,6 +23,7 @@ mod effects;
 mod endless;
 mod gramps;
 mod hud;
+pub mod i18n;
 mod kettle;
 mod keycaps;
 mod parcel;

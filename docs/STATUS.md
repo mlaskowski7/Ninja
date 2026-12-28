@@ -4,6 +4,9 @@ Updated 2026-12-28.
 
 ## Works today
 
+- On the title screen, click Polski or English, press L or use the right bumper.
+  The language is stored alongside the three levels in settings.txt. Older
+  settings keep their levels and default to English.
 - An outlined, hand-drawn title and scarf ribbon keep the name legible across
   all chapter backgrounds. Three full levels and a results card with medals.
 - Running, coyote time, jump buffering, double jump, slide, three-hit combo and

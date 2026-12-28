@@ -22,11 +22,12 @@ pub enum Deed {
     Confirm,
     Pause,
     Quit,
+    Language,
     Adjust(Setting),
 }
 
 impl Deed {
-    const ALL: [Self; 12] = [
+    const ALL: [Self; 13] = [
         Self::Left,
         Self::Right,
         Self::Jump,
@@ -36,6 +37,7 @@ impl Deed {
         Self::Confirm,
         Self::Pause,
         Self::Quit,
+        Self::Language,
         Self::Adjust(Setting::Music),
         Self::Adjust(Setting::Effects),
         Self::Adjust(Setting::Shake),
@@ -52,6 +54,7 @@ impl Deed {
             Self::Confirm => &[KeyCode::Space, KeyCode::Enter],
             Self::Pause => &[KeyCode::Escape],
             Self::Quit => &[KeyCode::Backspace],
+            Self::Language => &[KeyCode::KeyL],
             Self::Adjust(Setting::Music) => &[KeyCode::KeyM],
             Self::Adjust(Setting::Effects) => &[KeyCode::KeyV],
             Self::Adjust(Setting::Shake) => &[KeyCode::KeyR],
@@ -69,6 +72,7 @@ impl Deed {
             Self::Throw => GamepadButton::North,
             Self::Pause => GamepadButton::Start,
             Self::Quit => GamepadButton::Select,
+            Self::Language => GamepadButton::RightTrigger,
             Self::Adjust(Setting::Music) => GamepadButton::DPadUp,
             Self::Adjust(Setting::Effects) => GamepadButton::DPadDown,
             Self::Adjust(Setting::Shake) => GamepadButton::LeftTrigger,
@@ -87,6 +91,7 @@ pub struct Controls {
     pub confirm: bool,
     pub pause: bool,
     pub quit: bool,
+    pub language: bool,
     pub adjust: Option<Setting>,
 }
 
@@ -110,6 +115,7 @@ impl Controls {
             Deed::Confirm => self.confirm = true,
             Deed::Pause => self.pause = true,
             Deed::Quit => self.quit = true,
+            Deed::Language => self.language = true,
             Deed::Adjust(setting) => self.adjust = Some(setting),
         }
     }
@@ -125,6 +131,7 @@ impl Controls {
             Deed::Confirm => self.confirm,
             Deed::Pause => self.pause,
             Deed::Quit => self.quit,
+            Deed::Language => self.language,
             Deed::Adjust(setting) => self.adjust == Some(setting),
         }
     }
