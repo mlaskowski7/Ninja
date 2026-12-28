@@ -42,6 +42,8 @@ Updated 2026-12-28.
 - Best results are saved to `~/Library/Application Support/Ninja/save.txt`
   (`src/game/save.rs`). Hidden runs never read or write it.
 - Daylight and ground colours change along the level.
+- Kurogane's bar signals when to return rice and when to slash. A final hit
+  on a boss cancels simultaneous damage and clears outstanding boss projectiles.
 - A shadow marks the next landing surface. Steam vents and fireworks show a
   growing warning before firing. The HUD maps noodle stands and the finish,
   or tracks distance, guests and the personal best in Endless Run.

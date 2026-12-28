@@ -43,19 +43,27 @@ pub fn lob(from: Vec2, target: Vec2, airtime: f32) -> Vec2 {
     across + Vec2::Y * LOB_WEIGHT * airtime / 2.0
 }
 
-pub fn throw(commands: &mut Commands, picture: &Picture, from: Vec2, velocity: Vec2, weight: f32) {
-    commands.spawn((
-        Parcel {
-            velocity,
-            weight,
-            left: FLIGHT_SECONDS,
-            is_returned: false,
-        },
-        Hazard { size: SIZE },
-        picture.sprite(),
-        Transform::from_translation(from.extend(12.0)),
-        DespawnOnExit(Screen::Playing),
-    ));
+pub fn throw(
+    commands: &mut Commands,
+    picture: &Picture,
+    from: Vec2,
+    velocity: Vec2,
+    weight: f32,
+) -> Entity {
+    commands
+        .spawn((
+            Parcel {
+                velocity,
+                weight,
+                left: FLIGHT_SECONDS,
+                is_returned: false,
+            },
+            Hazard { size: SIZE },
+            picture.sprite(),
+            Transform::from_translation(from.extend(12.0)),
+            DespawnOnExit(Screen::Playing),
+        ))
+        .id()
 }
 
 fn fly(
