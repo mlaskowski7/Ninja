@@ -44,7 +44,7 @@ const OUTBURSTS: &[(f32, Phrase)] = &[
         0.35,
         phrase(
             "Why do they always smile when they eat?\nWhat is it they KNOW?",
-            "Czemu oni się przy tym tak uśmiechają?\nCo oni WIEDZĄ?",
+            "Czemu się uśmiechają, gdy jedzą?\nCo oni wiedzą, czego JA nie wiem?",
         ),
     ),
 ];

@@ -61,7 +61,7 @@ fn first_leaps(course: Course) -> Course {
         .with(
             Thing::Chat(
                 Hero,
-                phrase("They only want dinner. One good dumpling\nto the face and they go back to bed.", "Chcą tylko kolacji. Wystarczy trafić\npierożkiem w buzię i wracają spać."),
+                phrase("They only want dinner. One good dumpling\nto the face and they go back to bed.", "Chcą tylko kolacji. Pierożek w dziób\ni grzecznie wracają spać."),
             ),
             40.0,
         )
@@ -184,7 +184,7 @@ fn stampede(course: Course) -> Course {
         .with(
             Thing::Sign(phrase(
                 "Is the ground\nshaking?",
-                "Czy ta ziemia\nsię trzęsie?",
+                "Czy to ziemia\nsię trzęsie?",
             )),
             420.0,
         )
@@ -216,7 +216,7 @@ fn head_of_the_queue(course: Course) -> Course {
         .ground(1900.0)
         .with(Thing::NoodleStand, 160.0)
         .with(
-            Thing::Sign(phrase("Please queue here", "Tu jest kolejka")),
+            Thing::Sign(phrase("Please queue here", "Tu zaczyna się\nkolejka")),
             380.0,
         )
         .with(

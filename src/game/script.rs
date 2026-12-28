@@ -432,7 +432,7 @@ pub const SUPPER: &[Line] = &[
         Shogun,
         phrase(
             "Take it, then. I had a whole spoonful.\nI tasted nothing. I never taste anything.",
-            "Zabierzcie go. Zjadłem całą łyżkę rosołu.\nNic nie czuję. Nigdy nic nie czuję.",
+            "Bierzcie ten garnek. Cała łyżka rosołu\ni ani śladu smaku. Jak zawsze.",
         ),
         SURRENDER,
     ),

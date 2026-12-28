@@ -184,7 +184,7 @@ fn scheme(
     match cue {
         Some(Cue::WakeUp) => {
             whispers.write(Whisper {
-                words: phrase("NO CUTTING IN LINE!", "TU JEST KOLEJKA!"),
+                words: phrase("NO CUTTING IN LINE!", "PROSZĘ SIĘ NIE WPYCHAĆ!"),
                 at: feet + vec2(-60.0, 290.0),
                 seconds: 2.4,
             });

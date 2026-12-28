@@ -1,7 +1,7 @@
 use bevy::prelude::*;
 
 use super::Step;
-use super::i18n::{Language, Phrase, phrase};
+use super::i18n::{Language, Phrase, fixed};
 
 const STICK_DEADZONE: f32 = 0.3;
 
@@ -150,7 +150,7 @@ pub struct Prompt(pub Phrase, pub Phrase);
 
 impl Prompt {
     pub fn keys(key: &'static str, button: &'static str) -> Self {
-        Self(phrase(key, key), phrase(button, button))
+        Self(fixed(key), fixed(button))
     }
 }
 

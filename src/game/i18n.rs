@@ -17,6 +17,10 @@ pub const fn phrase(english: &'static str, polish: &'static str) -> Phrase {
     Phrase { english, polish }
 }
 
+pub const fn fixed(key: &'static str) -> Phrase {
+    phrase(key, key)
+}
+
 impl Language {
     pub fn text(self, words: Phrase) -> &'static str {
         match self {

@@ -4,7 +4,7 @@ use super::camera::{Gaze, VIEW_HEIGHT, half_view};
 use super::controls::{Controls, Deed, Device, read_controls};
 use super::gallery::Gallery;
 use super::hero::Hero;
-use super::i18n::{Language, Phrase, phrase};
+use super::i18n::{Language, Phrase, fixed, phrase};
 use super::text::{ink_label, label};
 use super::{Screen, Step};
 
@@ -69,69 +69,37 @@ pub fn cap(gallery: &Gallery, deed: Deed, size: CapSize, words: &str) -> impl Bu
     )
 }
 
-const HINTS: [Hint; 7] = [
-    Hint::new(Deed::Left, CapSize::Small, "A", phrase("", ""), 4.0),
-    Hint::new(
-        Deed::Right,
-        CapSize::Small,
-        "D",
-        phrase("Run", "Bieg"),
-        60.0,
-    ),
-    Hint::new(
-        Deed::Jump,
-        CapSize::Wide,
-        "Space",
-        phrase("Jump", "Skok"),
-        60.0,
-    ),
-    Hint::new(
-        Deed::Slash,
-        CapSize::Small,
-        "J",
-        phrase("Slash", "Cięcie"),
-        65.0,
-    ),
-    Hint::new(
-        Deed::Slide,
-        CapSize::Small,
-        "S",
-        phrase("Slide", "Wślizg"),
-        72.0,
-    ),
-    Hint::new(
-        Deed::Throw,
-        CapSize::Small,
-        "K",
-        phrase("Throw", "Rzut"),
-        60.0,
-    ),
-    Hint::new(
-        Deed::Pause,
-        CapSize::Small,
-        "Esc",
-        phrase("Tea", "Pauza"),
-        64.0,
-    ),
-];
+const HINTS: [Hint; 7] = {
+    use CapSize::{Small, Wide};
+    use Deed::{Jump, Left, Pause, Right, Slash, Slide, Throw};
+    [
+        Hint::new(Left, Small, fixed("A"), fixed(""), 4.0),
+        Hint::new(Right, Small, fixed("D"), phrase("Run", "Bieg"), 60.0),
+        Hint::new(
+            Jump,
+            Wide,
+            phrase("Space", "Spacja"),
+            phrase("Jump", "Skok"),
+            60.0,
+        ),
+        Hint::new(Slash, Small, fixed("J"), phrase("Slash", "Cięcie"), 65.0),
+        Hint::new(Slide, Small, fixed("S"), phrase("Slide", "Wślizg"), 72.0),
+        Hint::new(Throw, Small, fixed("K"), phrase("Throw", "Rzut"), 60.0),
+        Hint::new(Pause, Small, fixed("Esc"), phrase("Tea", "Pauza"), 64.0),
+    ]
+};
 
 #[derive(Debug, Clone, Copy)]
 struct Hint {
     deed: Deed,
     size: CapSize,
-    key: &'static str,
+    key: Phrase,
     action: Phrase,
     words_width: f32,
 }
 
 impl Hint {
-    const fn new(
-        deed: Deed,
-        size: CapSize,
-        key: &'static str,
-        action: Phrase,
-        words_width: f32,
-    ) -> Self {
+    const fn new(deed: Deed, size: CapSize, key: Phrase, action: Phrase, words_width: f32) -> Self {
         Self {
             deed,
             size,
@@ -182,7 +150,11 @@ fn pad_hint(hint: &Hint) -> Hint {
         Deed::Pause => (CapSize::Wide, "Start"),
         _ => (CapSize::Small, ""),
     };
-    Hint { size, key, ..*hint }
+    Hint {
+        size,
+        key: fixed(key),
+        ..*hint
+    }
 }
 
 fn lay_out_caps(
@@ -239,11 +211,7 @@ fn draw_hints(
             };
             row.spawn((key, glyph.sprite(), place));
         } else {
-            let key = if hint.deed == Deed::Jump {
-                language.text(phrase(hint.key, "Spacja"))
-            } else {
-                hint.key
-            };
+            let key = language.text(hint.key);
             row.spawn((cap(gallery, hint.deed, hint.size, key), place));
         }
         let middle = x + cap_width + hint.words_width / 2.0;
@@ -336,11 +304,18 @@ mod tests {
     use super::*;
 
     fn controls_after_click(cursor: Vec2, scale: f32) -> Controls {
+        click(Deed::Jump, cursor, scale)
+    }
+
+    fn click(deed: Deed, cursor: Vec2, scale: f32) -> Controls {
         let mut app = App::new();
         app.init_resource::<Controls>()
             .init_resource::<Time<Virtual>>()
             .init_resource::<ButtonInput<MouseButton>>()
             .add_systems(Update, click_caps);
+        if deed == Deed::Language {
+            app.add_systems(Update, click_onwards.after(click_caps));
+        }
         let mut window = Window {
             resolution: WindowResolution::new(1280, 720),
             ..default()
@@ -361,7 +336,7 @@ mod tests {
         ));
         app.world_mut().spawn((
             Keycap {
-                deed: Deed::Jump,
+                deed,
                 size: vec2(120.0, 50.0),
             },
             GlobalTransform::from(
@@ -373,6 +348,14 @@ mod tests {
             .press(MouseButton::Left);
         app.update();
         *app.world().resource::<Controls>()
+    }
+
+    #[test]
+    fn language_click_does_not_start_the_chapter() {
+        let button = click(Deed::Language, vec2(840.0, 660.0), 1.0);
+        assert!(button.language && !button.confirm);
+        let elsewhere = click(Deed::Language, vec2(640.0, 360.0), 1.0);
+        assert!(elsewhere.confirm && !elsewhere.language);
     }
 
     #[test]

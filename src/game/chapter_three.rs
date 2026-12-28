@@ -21,7 +21,7 @@ fn back_door(course: Course) -> Course {
         .with(
             Thing::Friend(phrase(
                 "Back door is this way!\nMind the kettles. They bite. Well, they spit.",
-                "Tędy na tyły! Uważaj na czajniki.\nGryzą. Znaczy… plują.",
+                "Tędy! Wejdziemy od tyłu.\nUwaga, czajniki gryzą. Znaczy… plują.",
             )),
             560.0,
         )
@@ -170,7 +170,7 @@ fn head_table(course: Course) -> Course {
         .with(
             Thing::Chat(
                 Suzu,
-                phrase("His armour is too thick! Wait until he overheats,\nor give him his own rice back!", "Pancerz jest za gruby! Odbijaj ryż\nalbo poczekaj, aż się przegrzeje!"),
+                phrase("His armour is too thick! Wait until he overheats,\nor give him his own rice back!", "Za gruby pancerz! Odbijaj ryż!\nGdy szogun się przegrzeje, tnij!"),
             ),
             230.0,
         )

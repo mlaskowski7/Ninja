@@ -247,6 +247,28 @@ mod tests {
     }
 
     #[test]
+    fn switching_language_alone_persists_without_touching_progress() -> io::Result<()> {
+        let folder = env::temp_dir().join(format!("ninja-language-test-{}", std::process::id()));
+        let path = folder.join("save.txt");
+        let (settings, language) = Settings::from_text("3 0 1").expect("old settings");
+        let mut app = App::new();
+        app.insert_resource(SaveFile(Some(path.clone())))
+            .insert_resource(settings)
+            .insert_resource(language)
+            .add_systems(Last, keep_settings);
+        app.update();
+        *app.world_mut().resource_mut::<Language>() = Language::Polish;
+        app.update();
+        let text = fs::read_to_string(folder.join("settings.txt"))?;
+        assert_eq!(
+            Settings::from_text(&text),
+            Some((settings, Language::Polish))
+        );
+        assert!(!path.exists());
+        fs::remove_dir_all(folder)
+    }
+
+    #[test]
     fn stored_save_can_be_loaded_again() -> io::Result<()> {
         let folder = env::temp_dir().join(format!("ninja-save-test-{}", std::process::id()));
         let path = folder.join("save.txt");

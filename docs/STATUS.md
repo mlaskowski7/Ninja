@@ -66,6 +66,9 @@ Updated 2026-12-28.
 
 ## Verification
 
+- Tests cover language-only preference changes, clicks on the language
+  button, both versions of every story page and the Polish guard hints.
+
 - All twelve bot scenes passed off-screen on Linux with Bevy's X11 feature.
   The three boss runs began at their checkpoints. The Endless Run bot reached
   350 m. The separate `caught` scene deliberately stops and checks the results.

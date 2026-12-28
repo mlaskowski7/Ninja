@@ -1,8 +1,7 @@
 use bevy::prelude::*;
 
 use super::chapter::Chapter;
-use super::controls::Deed;
-use super::controls::{Controls, Device};
+use super::controls::{Controls, Deed, Device};
 use super::gallery::Gallery;
 use super::i18n::{Language, phrase};
 use super::keycaps::{CapSize, cap, cursor_spot};
