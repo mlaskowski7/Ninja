@@ -64,6 +64,28 @@ pub fn plugin(app: &mut App) {
         );
 }
 
+pub fn pause_on_focus_loss(app: &mut App) {
+    app.add_systems(
+        Update,
+        lose_focus
+            .in_set(Step::Sense)
+            .after(super::keycaps::click_caps)
+            .before(toggle)
+            .run_if(in_state(Screen::Playing)),
+    );
+}
+
+fn lose_focus(
+    mut focus: MessageReader<bevy::window::WindowFocused>,
+    clock: Res<Time<Virtual>>,
+    mut controls: ResMut<Controls>,
+) {
+    if focus.read().any(|event| !event.focused) {
+        controls.pause = !clock.is_paused();
+        controls.quit = false;
+    }
+}
+
 fn toggle(
     mut commands: Commands,
     controls: Res<Controls>,
@@ -120,7 +142,8 @@ fn set_table(commands: &mut Commands, gallery: &Gallery, center: Vec2) {
         ))
         .with_children(|card| {
             card.spawn(label("Tea break", 58.0, vec3(0.0, 270.0, 1.0)));
-            card.spawn(label(wisdom, 28.0, vec3(0.0, 185.0, 1.0)));
+            card.spawn(label(wisdom, 26.0, vec3(0.0, 192.0, 1.0)));
+            super::settings::place(card, gallery);
             card.spawn((
                 cap(gallery, Deed::Pause, CapSize::Wide, "Carry on"),
                 Transform::from_xyz(-100.0, -265.0, 1.0).with_scale(Vec3::splat(1.3)),

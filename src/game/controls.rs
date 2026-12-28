@@ -5,6 +5,13 @@ use super::Step;
 const STICK_DEADZONE: f32 = 0.3;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Setting {
+    Music,
+    Effects,
+    Shake,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Deed {
     Left,
     Right,
@@ -15,10 +22,11 @@ pub enum Deed {
     Confirm,
     Pause,
     Quit,
+    Adjust(Setting),
 }
 
 impl Deed {
-    const ALL: [Self; 9] = [
+    const ALL: [Self; 12] = [
         Self::Left,
         Self::Right,
         Self::Jump,
@@ -28,6 +36,9 @@ impl Deed {
         Self::Confirm,
         Self::Pause,
         Self::Quit,
+        Self::Adjust(Setting::Music),
+        Self::Adjust(Setting::Effects),
+        Self::Adjust(Setting::Shake),
     ];
 
     pub fn keys(self) -> impl Iterator<Item = KeyCode> {
@@ -41,6 +52,9 @@ impl Deed {
             Self::Confirm => &[KeyCode::Space, KeyCode::Enter],
             Self::Pause => &[KeyCode::Escape],
             Self::Quit => &[KeyCode::Backspace],
+            Self::Adjust(Setting::Music) => &[KeyCode::KeyM],
+            Self::Adjust(Setting::Effects) => &[KeyCode::KeyV],
+            Self::Adjust(Setting::Shake) => &[KeyCode::KeyR],
         };
         keys.iter().copied()
     }
@@ -55,6 +69,9 @@ impl Deed {
             Self::Throw => Some(GamepadButton::North),
             Self::Pause => Some(GamepadButton::Start),
             Self::Quit => Some(GamepadButton::Select),
+            Self::Adjust(Setting::Music) => Some(GamepadButton::DPadUp),
+            Self::Adjust(Setting::Effects) => Some(GamepadButton::DPadDown),
+            Self::Adjust(Setting::Shake) => Some(GamepadButton::LeftTrigger),
         }
     }
 }
@@ -70,6 +87,7 @@ pub struct Controls {
     pub confirm: bool,
     pub pause: bool,
     pub quit: bool,
+    pub adjust: Option<Setting>,
 }
 
 impl Controls {
@@ -92,6 +110,7 @@ impl Controls {
             Deed::Confirm => self.confirm = true,
             Deed::Pause => self.pause = true,
             Deed::Quit => self.quit = true,
+            Deed::Adjust(setting) => self.adjust = Some(setting),
         }
     }
 
@@ -106,6 +125,7 @@ impl Controls {
             Deed::Confirm => self.confirm,
             Deed::Pause => self.pause,
             Deed::Quit => self.quit,
+            Deed::Adjust(setting) => self.adjust == Some(setting),
         }
     }
 }

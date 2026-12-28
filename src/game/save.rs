@@ -5,6 +5,7 @@ use bevy::prelude::*;
 
 use super::chapter::Chapter;
 use super::pickups::Journey;
+use super::settings::Settings;
 use super::{Presence, Screen};
 
 const HEADING: &str = "ninja-save-1";
@@ -116,7 +117,14 @@ impl Plugin for SavePlugin {
             Presence::Hidden => None,
         };
         let save = file.as_deref().and_then(load).unwrap_or_default();
-        app.insert_resource(save.next_chapter())
+        let settings = file
+            .as_deref()
+            .and_then(|path| fs::read_to_string(path.with_file_name("settings.txt")).ok())
+            .and_then(|text| Settings::from_text(&text))
+            .unwrap_or_default();
+        app.insert_resource(settings)
+            .add_systems(Last, keep_settings)
+            .insert_resource(save.next_chapter())
             .insert_resource(save)
             .insert_resource(SaveFile(file))
             .add_systems(
@@ -140,12 +148,27 @@ fn load(path: &Path) -> Option<Save> {
     save
 }
 
+fn keep_settings(file: Res<SaveFile>, settings: Res<Settings>) {
+    if !settings.is_changed() || settings.is_added() {
+        return;
+    }
+    if let Some(path) = &file.0
+        && let Err(error) = write_text(&path.with_file_name("settings.txt"), &settings.to_text())
+    {
+        warn!("could not save settings: {error}");
+    }
+}
+
 fn store(path: &Path, save: &Save) -> io::Result<()> {
+    write_text(path, &save.to_text())
+}
+
+fn write_text(path: &Path, text: &str) -> io::Result<()> {
     if let Some(folder) = path.parent() {
         fs::create_dir_all(folder)?;
     }
     let draft = path.with_extension("tmp");
-    fs::write(&draft, save.to_text())?;
+    fs::write(&draft, text)?;
     fs::rename(draft, path)
 }
 

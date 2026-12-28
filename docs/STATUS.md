@@ -36,10 +36,15 @@ Updated 2026-12-28.
   or D-pad to choose a chapter, Start or Esc to skip a scene, Select or Backspace
   to return to the title from tea or results.
 
+- In the tea break, click the controls or press M, V and R to adjust music,
+  effects and camera shake independently. Settings live beside the save in
+  `settings.txt`. Switching away pauses play until you choose to resume.
+  Hidden runs skip the audio device and never read or write either file.
+
 ## Next
 
 1. Balance everything after the owner has played it.
-2. Ideas: more endless sections, volume control.
+2. Ideas: more endless sections.
 
 ## Known gaps
 

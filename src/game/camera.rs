@@ -1,9 +1,11 @@
 use bevy::camera::ScalingMode;
 use bevy::prelude::*;
 
+use super::controls::Setting;
 use super::course::Course;
 use super::effects::Shake;
 use super::hero::Hero;
+use super::settings::Settings;
 use super::{Screen, Step};
 
 pub const VIEW_HEIGHT: f32 = 720.0;
@@ -71,9 +73,10 @@ fn follow_hero(
 fn aim_camera(
     gaze: Res<Gaze>,
     shake: Res<Shake>,
+    settings: Res<Settings>,
     mut camera: Single<&mut Transform, With<Camera2d>>,
 ) {
-    let offset = shake.offset() * SHAKE_REACH;
+    let offset = shake.offset() * SHAKE_REACH * settings.multiplier(Setting::Shake);
     camera.translation.x = gaze.0.x + offset.x;
     camera.translation.y = gaze.0.y + offset.y;
 }

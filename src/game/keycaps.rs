@@ -14,7 +14,7 @@ const PRESSED_TINT: Color = Color::srgb(1.0, 0.8, 0.42);
 
 #[derive(Component, Debug)]
 pub struct Keycap {
-    deed: Deed,
+    pub(super) deed: Deed,
     size: Vec2,
 }
 
@@ -235,7 +235,8 @@ pub fn click_caps(
         return;
     };
     let clicked = caps.iter().find(|(cap, place)| {
-        let is_usable = !clock.is_paused() || matches!(cap.deed, Deed::Pause | Deed::Quit);
+        let is_usable =
+            !clock.is_paused() || matches!(cap.deed, Deed::Pause | Deed::Quit | Deed::Adjust(_));
         let local = place.affine().inverse().transform_point3(spot.extend(0.0));
         is_usable && Rect::from_center_size(Vec2::ZERO, cap.size).contains(local.truncate())
     });

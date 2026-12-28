@@ -33,6 +33,7 @@ mod rig;
 mod save;
 mod scarf;
 mod script;
+mod settings;
 mod shogun;
 mod sound;
 mod stage;
@@ -91,15 +92,19 @@ impl Plugin for GamePlugin {
             visible: self.presence == Presence::OnScreen,
             ..default()
         };
-        app.add_plugins(
-            DefaultPlugins
-                .set(WindowPlugin {
-                    primary_window: Some(window),
-                    ..default()
-                })
-                // Its shutdown sometimes deadlocks on macOS and leaves the app hanging after quit.
-                .disable::<PipelinedRenderingPlugin>(),
-        );
+        let plugins = DefaultPlugins
+            .set(WindowPlugin {
+                primary_window: Some(window),
+                ..default()
+            })
+            // Its shutdown sometimes deadlocks on macOS and leaves the app hanging after quit.
+            .disable::<PipelinedRenderingPlugin>();
+        match self.presence {
+            Presence::Hidden => app.add_plugins(plugins.disable::<bevy::audio::AudioPlugin>()),
+            Presence::OnScreen => app
+                .add_plugins(plugins)
+                .add_plugins(tea_break::pause_on_focus_loss),
+        };
         self.install(app);
     }
 }
@@ -171,6 +176,7 @@ impl GamePlugin {
             suzu::plugin,
             keycaps::plugin,
             tea_break::plugin,
+            settings::plugin,
             toys::plugin,
             whispers::plugin,
         ))

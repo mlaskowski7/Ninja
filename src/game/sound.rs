@@ -3,6 +3,8 @@ use bevy::prelude::*;
 use rand::Rng;
 
 use super::chapter::Chapter;
+use super::controls::Setting;
+use super::settings::Settings;
 use super::{Presence, Screen, Step};
 
 const EFFECT_VOLUME: f32 = 0.7;
@@ -96,7 +98,21 @@ impl Plugin for SoundPlugin {
         if self.presence == Presence::Hidden {
             return;
         }
-        app.add_systems(Update, (change_music, play_sounds).in_set(Step::Show));
+        app.add_systems(Update, (change_music, play_sounds).in_set(Step::Show))
+            .add_systems(PostUpdate, mix);
+    }
+}
+
+fn mix(settings: Res<Settings>, mut sinks: Query<(&mut AudioSink, Has<Music>)>) {
+    for (mut sink, is_music) in &mut sinks {
+        if settings.is_changed() || sink.is_added() {
+            let volume = if is_music {
+                MUSIC_VOLUME * settings.multiplier(Setting::Music)
+            } else {
+                EFFECT_VOLUME * settings.multiplier(Setting::Effects)
+            };
+            sink.set_volume(Volume::Linear(volume));
+        }
     }
 }
 
@@ -112,6 +128,7 @@ fn change_music(
     chapter: Res<Chapter>,
     mut tunes: MessageReader<Tune>,
     playing: Query<Entity, With<Music>>,
+    settings: Res<Settings>,
 ) {
     let Some(tune) = tunes.read().last() else {
         return;
@@ -122,11 +139,18 @@ fn change_music(
     commands.spawn((
         Music,
         AudioPlayer::new(assets.load(format!("audio/{}.wav", tune.track(*chapter)))),
-        PlaybackSettings::LOOP.with_volume(Volume::Linear(MUSIC_VOLUME)),
+        PlaybackSettings::LOOP.with_volume(Volume::Linear(
+            MUSIC_VOLUME * settings.multiplier(Setting::Music),
+        )),
     ));
 }
 
-fn play_sounds(mut commands: Commands, assets: Res<AssetServer>, mut sounds: MessageReader<Sound>) {
+fn play_sounds(
+    mut commands: Commands,
+    assets: Res<AssetServer>,
+    mut sounds: MessageReader<Sound>,
+    settings: Res<Settings>,
+) {
     let mut rng = rand::rng();
     for sound in sounds.read() {
         let takes = sound.takes();
@@ -134,7 +158,9 @@ fn play_sounds(mut commands: Commands, assets: Res<AssetServer>, mut sounds: Mes
         commands.spawn((
             AudioPlayer::new(assets.load(format!("audio/{take}.wav"))),
             PlaybackSettings::DESPAWN
-                .with_volume(Volume::Linear(EFFECT_VOLUME))
+                .with_volume(Volume::Linear(
+                    EFFECT_VOLUME * settings.multiplier(Setting::Effects),
+                ))
                 .with_speed(rng.random_range(0.93..1.07)),
         ));
     }
