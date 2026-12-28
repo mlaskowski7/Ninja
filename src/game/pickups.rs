@@ -5,6 +5,7 @@ use super::chapter::Chapter;
 use super::combat::Bump;
 use super::effects::Burst;
 use super::hero::{Hero, MAX_ONIGIRI};
+use super::i18n::{Phrase, phrase};
 use super::sound::Sound;
 use super::story::Tale;
 use super::whispers::Whisper;
@@ -124,7 +125,7 @@ pub fn plugin(app: &mut App) {
         .add_systems(Update, bob.in_set(Step::Show));
 }
 
-fn whisper(words: &'static str, spot: Vec2) -> Whisper {
+fn whisper(words: Phrase, spot: Vec2) -> Whisper {
     Whisper {
         words,
         at: spot + Vec2::Y * 95.0,
@@ -158,19 +159,31 @@ fn collect(
             Pickup::FishCake => {
                 journey.fish_cake += 1;
                 if journey.fish_cake == 1 {
-                    whispers.write(whisper("Fish cake! Collect them all", spot));
+                    whispers.write(whisper(
+                        phrase(
+                            "Fish cake! Collect them all",
+                            "Rybne spiralki! Zbierz je wszystkie!",
+                        ),
+                        spot,
+                    ));
                 }
                 sounds.write(Sound::FishCake);
             }
             Pickup::Onigiri if hero.onigiri >= MAX_ONIGIRI => continue,
             Pickup::Onigiri => {
                 hero.onigiri += 1;
-                whispers.write(whisper("Rice ball! +1 health", spot));
+                whispers.write(whisper(
+                    phrase("Rice ball! +1 health", "Onigiri! +1 do zdrowia"),
+                    spot,
+                ));
                 sounds.write(Sound::Unlock);
             }
             Pickup::Chopsticks => {
                 hero.has_chopsticks = true;
-                whispers.write(whisper("Throwing chopsticks!", spot));
+                whispers.write(whisper(
+                    phrase("Throwing chopsticks!", "Pałeczki do rzucania!"),
+                    spot,
+                ));
                 sounds.write(Sound::Unlock);
             }
         }
@@ -213,7 +226,7 @@ fn stick(
         let spot = place.translation.truncate();
         if !bush.area(spot).intersect(reach).is_empty() {
             hero.sticky = STICKY_SECONDS;
-            whispers.write(whisper("So... sticky...", spot));
+            whispers.write(whisper(phrase("So... sticky...", "Ale się klei…"), spot));
             bursts.write(Burst::Steam(spot));
             commands.entity(entity).despawn();
         }
@@ -239,7 +252,13 @@ fn warm_stand(
             hero.onigiri = MAX_ONIGIRI;
             bursts.write(Burst::Steam(spot));
             sounds.write(Sound::Checkpoint);
-            whispers.write(whisper("Hot noodles! Checkpoint", spot));
+            whispers.write(whisper(
+                phrase(
+                    "Hot noodles!\nCheckpoint",
+                    "Gorący makaron!\nPunkt kontrolny",
+                ),
+                spot,
+            ));
         }
     }
 }

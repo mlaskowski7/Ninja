@@ -2,6 +2,7 @@ use bevy::prelude::*;
 
 use super::controls::{Controls, Deed, Prompt, Setting};
 use super::gallery::Gallery;
+use super::i18n::{Language, fixed, phrase};
 use super::keycaps::{CapSize, Keycap, cap};
 use super::sound::Sound;
 use super::text::label;
@@ -48,11 +49,17 @@ impl Settings {
         *value = value.checked_sub(1).unwrap_or(FULL);
     }
 
-    pub fn to_text(self) -> String {
-        format!("{} {} {}\n", self.music, self.effects, self.shake)
+    pub fn to_text(self, language: Language) -> String {
+        format!(
+            "{} {} {} {}\n",
+            self.music,
+            self.effects,
+            self.shake,
+            language.code()
+        )
     }
 
-    pub fn from_text(text: &str) -> Option<Self> {
+    pub fn from_text(text: &str) -> Option<(Self, Language)> {
         let mut words = text.split_whitespace();
         let mut level = || words.next()?.parse().ok().filter(|value| *value <= FULL);
         let settings = Self {
@@ -60,7 +67,11 @@ impl Settings {
             effects: level()?,
             shake: level()?,
         };
-        words.next().is_none().then_some(settings)
+        let language = match words.next() {
+            None => Language::default(),
+            Some(code) => Language::from_code(code)?,
+        };
+        words.next().is_none().then_some((settings, language))
     }
 }
 
@@ -88,11 +99,26 @@ fn adjust(
     }
 }
 
-pub fn place(card: &mut ChildSpawnerCommands, gallery: &Gallery) {
+pub fn place(card: &mut ChildSpawnerCommands, gallery: &Gallery, language: Language) {
     for (x, setting, title, prompt) in [
-        (-200.0, Setting::Music, "Music", Prompt("M", "D-pad up")),
-        (0.0, Setting::Effects, "Effects", Prompt("V", "D-pad down")),
-        (200.0, Setting::Shake, "Shake", Prompt("R", "Left bumper")),
+        (
+            -200.0,
+            Setting::Music,
+            language.text(phrase("Music", "Muzyka")),
+            Prompt(fixed("M"), phrase("D-pad up", "Krzyżak w górę")),
+        ),
+        (
+            0.0,
+            Setting::Effects,
+            language.text(phrase("Effects", "Efekty")),
+            Prompt(fixed("V"), phrase("D-pad down", "Krzyżak w dół")),
+        ),
+        (
+            200.0,
+            Setting::Shake,
+            language.text(phrase("Shake", "Wstrząsy")),
+            Prompt(fixed("R"), phrase("Left bumper", "LB / L1")),
+        ),
     ] {
         card.spawn(label(title, 22.0, vec3(x, 115.0, 1.0)));
         card.spawn((
@@ -104,6 +130,7 @@ pub fn place(card: &mut ChildSpawnerCommands, gallery: &Gallery) {
 }
 
 fn refresh(
+    language: Res<Language>,
     settings: Res<Settings>,
     keys: Query<(&Keycap, &Children)>,
     mut labels: Query<&mut Text2d>,
@@ -113,7 +140,13 @@ fn refresh(
             continue;
         };
         let level = settings.level(setting);
-        let words = ["Off", "25%", "50%", "75%", "100%"][usize::from(level)];
+        let words = [
+            language.text(phrase("Off", "Wył.")),
+            "25%",
+            "50%",
+            "75%",
+            "100%",
+        ][usize::from(level)];
         for child in children {
             let Ok(mut label) = labels.get_mut(*child) else {
                 continue;
@@ -137,14 +170,24 @@ mod tests {
         }
         assert_eq!(settings.multiplier(Setting::Music), 0.0);
         assert_eq!(settings.multiplier(Setting::Effects), 1.0);
-        assert_eq!(Settings::from_text(&settings.to_text()), Some(settings));
+        assert_eq!(
+            Settings::from_text(&settings.to_text(Language::Polish)),
+            Some((settings, Language::Polish))
+        );
         settings.cycle(Setting::Music);
         assert_eq!(settings, Settings::default());
     }
 
     #[test]
+    fn old_settings_keep_their_levels_and_start_in_english() {
+        let (settings, language) = Settings::from_text("3 0 1\n").expect("three legacy levels");
+        assert_eq!(language, Language::English);
+        assert_eq!(settings.to_text(language), "3 0 1 en\n");
+    }
+
+    #[test]
     fn invalid_levels_are_rejected() {
-        for text in ["1 1", "4 5 0", "0 -1 4", "1 2 3 4"] {
+        for text in ["1 1", "4 5 0", "0 -1 4", "1 2 3 pl extra", "1 2 3 4"] {
             assert_eq!(Settings::from_text(text), None);
         }
     }

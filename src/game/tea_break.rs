@@ -6,6 +6,7 @@ use rand::seq::IndexedRandom;
 use super::camera::{Gaze, VIEW_HEIGHT};
 use super::controls::{Controls, Deed, Prompt};
 use super::gallery::Gallery;
+use super::i18n::{Language, Phrase, phrase};
 use super::keycaps::{CapSize, cap};
 use super::puppet::{HeroPuppet, Part};
 use super::rig::{Pose, Rig};
@@ -21,12 +22,27 @@ const SIP_EVERY_SECONDS: f32 = 5.0;
 const SIP_SECONDS: f32 = 1.6;
 const STEAM_PUFFS: usize = 3;
 const STEAM_SECONDS: f32 = 2.4;
-const WISDOM: [&str; 5] = [
-    "The soup can wait.\nIt has waited 400 years.",
-    "A calm ninja is only a little bit late.",
-    "Breathe in. Breathe out.\nTry not to think about noodles.",
-    "Be like water.\nPreferably hot, with a tea bag in it.",
-    "The dead are also taking a break.\nThey insisted.",
+const WISDOM: [Phrase; 5] = [
+    phrase(
+        "The soup can wait.\nIt has waited 400 years.",
+        "Zupa poczeka.\nCzeka już czterysta lat.",
+    ),
+    phrase(
+        "A calm ninja is only a little bit late.",
+        "Spokojny ninja spóźnia się tylko troszkę.",
+    ),
+    phrase(
+        "Breathe in. Breathe out.\nTry not to think about noodles.",
+        "Wdech. Wydech.\nTylko nie myśl o makaronie.",
+    ),
+    phrase(
+        "Be like water.\nPreferably hot, with a tea bag in it.",
+        "Bądź jak woda.\nNajlepiej wrząca, z torebką herbaty.",
+    ),
+    phrase(
+        "The dead are also taking a break.\nThey insisted.",
+        "Zmarli też zrobili sobie przerwę.\nUparli się.",
+    ),
 ];
 
 /// Anything spoken on screen, which falls silent while Kage drinks.
@@ -87,6 +103,7 @@ fn lose_focus(
 }
 
 fn toggle(
+    language: Res<Language>,
     mut commands: Commands,
     controls: Res<Controls>,
     gaze: Res<Gaze>,
@@ -105,7 +122,7 @@ fn toggle(
         }
     } else {
         clock.pause();
-        set_table(&mut commands, &gallery, gaze.0);
+        set_table(&mut commands, &gallery, gaze.0, *language);
         commands
             .entity(*hero)
             .with_children(|seat| serve_tea(seat, &gallery));
@@ -122,8 +139,12 @@ fn resume(mut clock: ResMut<Time<Virtual>>) {
     clock.unpause();
 }
 
-fn set_table(commands: &mut Commands, gallery: &Gallery, center: Vec2) {
-    let wisdom = WISDOM.choose(&mut rand::rng()).copied().unwrap_or_default();
+fn set_table(commands: &mut Commands, gallery: &Gallery, center: Vec2, language: Language) {
+    let wisdom = language.text(
+        *WISDOM
+            .choose(&mut rand::rng())
+            .expect("tea sayings are available"),
+    );
     commands.spawn((
         Card,
         Sprite::from_color(
@@ -141,23 +162,37 @@ fn set_table(commands: &mut Commands, gallery: &Gallery, center: Vec2) {
             DespawnOnExit(Screen::Playing),
         ))
         .with_children(|card| {
-            card.spawn(label("Tea break", 58.0, vec3(0.0, 270.0, 1.0)));
+            card.spawn(label(
+                language.text(phrase("Tea break", "Czas na herbatę")),
+                58.0,
+                vec3(0.0, 270.0, 1.0),
+            ));
             card.spawn(label(wisdom, 26.0, vec3(0.0, 192.0, 1.0)));
-            super::settings::place(card, gallery);
+            super::settings::place(card, gallery, language);
             card.spawn((
-                cap(gallery, Deed::Pause, CapSize::Wide, "Carry on"),
+                cap(
+                    gallery,
+                    Deed::Pause,
+                    CapSize::Wide,
+                    language.text(phrase("Carry on", "Wznów")),
+                ),
                 Transform::from_xyz(-100.0, -265.0, 1.0).with_scale(Vec3::splat(1.3)),
             ));
             card.spawn((
-                cap(gallery, Deed::Quit, CapSize::Wide, "Give up"),
+                cap(
+                    gallery,
+                    Deed::Quit,
+                    CapSize::Wide,
+                    language.text(phrase("Give up", "Do menu")),
+                ),
                 Transform::from_xyz(100.0, -265.0, 1.0).with_scale(Vec3::splat(1.3)),
             ));
             card.spawn((
-                Prompt("Esc", "Start"),
+                Prompt::keys("Esc", "Start"),
                 label("", 18.0, vec3(-100.0, -312.0, 1.0)),
             ));
             card.spawn((
-                Prompt("Backspace", "Select"),
+                Prompt::keys("Backspace", "Select"),
                 label("", 18.0, vec3(100.0, -312.0, 1.0)),
             ));
         });

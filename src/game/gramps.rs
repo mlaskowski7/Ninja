@@ -7,6 +7,7 @@ use super::foe::Foe;
 use super::gallery::Gallery;
 use super::hero::Hero;
 use super::hungry::{self, Hungry, Mood};
+use super::i18n::phrase;
 use super::pickups::Hazard;
 use super::sound::Sound;
 use super::whispers::Whisper;
@@ -136,7 +137,13 @@ pub fn spawn(commands: &mut Commands, gallery: &Gallery, at: Vec2) {
     let entity = hungry::spawn(commands, gallery, Villager::BigGramps, at);
     commands.entity(entity).insert((
         Gramps::default(),
-        Boss::new(at, "Big Gramps, first in the queue since 1626"),
+        Boss::new(
+            at,
+            phrase(
+                "Big Gramps, first in the queue since 1626",
+                "Wielki Dziadek, pierwszy w kolejce od 1626 roku",
+            ),
+        ),
         sleeping_gramps(),
     ));
 }
@@ -177,7 +184,7 @@ fn scheme(
     match cue {
         Some(Cue::WakeUp) => {
             whispers.write(Whisper {
-                words: "NO CUTTING IN LINE!",
+                words: phrase("NO CUTTING IN LINE!", "PROSZĘ SIĘ NIE WPYCHAĆ!"),
                 at: feet + vec2(-60.0, 290.0),
                 seconds: 2.4,
             });

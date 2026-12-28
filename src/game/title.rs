@@ -1,9 +1,10 @@
 use bevy::prelude::*;
 
 use super::chapter::Chapter;
-use super::controls::{Controls, Prompt};
+use super::controls::{Controls, Deed, Device};
 use super::gallery::Gallery;
-use super::keycaps::cursor_spot;
+use super::i18n::{Language, phrase};
+use super::keycaps::{CapSize, cap, cursor_spot};
 use super::save::Save;
 use super::sound::Sound;
 use super::story::Tale;
@@ -32,7 +33,13 @@ pub fn plugin(app: &mut App) {
         .add_systems(
             Update,
             (
-                (choose_chapter, light_boards, set_off)
+                (
+                    choose_language,
+                    refresh_title,
+                    choose_chapter,
+                    light_boards,
+                    set_off,
+                )
                     .chain()
                     .run_if(in_state(Screen::Title)),
                 carry_on.run_if(in_state(Screen::Delivered)),
@@ -44,6 +51,7 @@ pub fn plugin(app: &mut App) {
 
 fn show_title(mut commands: Commands, gallery: Res<Gallery>, save: Res<Save>) {
     hang_boards(&mut commands, &gallery, &save);
+    language_button(&mut commands, &gallery);
     let scoped = DespawnOnExit(Screen::Title);
     commands.spawn((
         Floating {
@@ -60,20 +68,13 @@ fn show_title(mut commands: Commands, gallery: Res<Gallery>, save: Res<Save>) {
             Transform::from_xyz(0.0, 229.0, CARD_DEPTH),
             scoped.clone(),
         ))
-        .with_child(label(
-            "The Case of the Stolen Soup",
-            30.0,
-            vec3(0.0, 1.0, 0.2),
-        ));
+        .with_child((Heading::Subtitle, label("", 30.0, vec3(0.0, 1.0, 0.2))));
     commands.spawn((
         Floating {
             rest: -158.0,
             phase: 0.0,
         },
-        Prompt(
-            "A / D to choose     Space or click to play",
-            "Stick or D-pad to choose     Bottom button to play",
-        ),
+        Heading::Play,
         label("", 30.0, vec3(0.0, -158.0, CARD_DEPTH)),
         scoped.clone(),
     ));
@@ -118,24 +119,115 @@ fn hang_boards(commands: &mut Commands, gallery: &Gallery, save: &Save) {
                 DespawnOnExit(Screen::Title),
             ))
             .with_children(|board| {
-                board.spawn(label(chapter.title(), 25.0, vec3(0.0, 47.0, 0.1)));
-                board.spawn(label(boast(chapter, save), 18.0, vec3(0.0, 18.0, 0.1)));
+                board.spawn((
+                    Heading::Chapter(chapter),
+                    label("", 23.0, vec3(0.0, 47.0, 0.1)),
+                ));
+                board.spawn((
+                    Heading::Boast(chapter),
+                    label("", 18.0, vec3(0.0, 18.0, 0.1)),
+                ));
                 if let Some(best) = save.best(chapter).and_then(|best| best.fastest) {
-                    let time = format!("Best {}", results::clock(best));
-                    board.spawn(label(time, 18.0, vec3(0.0, -37.0, 0.1)));
+                    board.spawn((Heading::Time(best), label("", 18.0, vec3(0.0, -37.0, 0.1))));
                 }
             });
     }
 }
 
-fn boast(chapter: Chapter, save: &Save) -> String {
-    match (chapter, save.best(chapter)) {
-        (Chapter::EndlessDelivery, _) if save.best_run > 0 => {
-            format!("Best {} points", save.best_run)
+#[derive(Component)]
+enum Heading {
+    Subtitle,
+    Play,
+    Chapter(Chapter),
+    Boast(Chapter),
+    Time(u32),
+    Switch,
+    Shortcut,
+}
+
+fn language_button(commands: &mut Commands, gallery: &Gallery) {
+    commands
+        .spawn((
+            cap(gallery, Deed::Language, CapSize::Wide, ""),
+            Transform::from_xyz(503.0, 472.0, CARD_DEPTH),
+            DespawnOnExit(Screen::Title),
+        ))
+        .with_children(|button| {
+            button.spawn((
+                Heading::Switch,
+                super::text::ink_label("", 21.0, vec3(0.0, 3.0, 0.2)),
+            ));
+            button.spawn((Heading::Shortcut, label("", 17.0, vec3(0.0, -38.0, 0.2))));
+        });
+}
+
+fn choose_language(
+    controls: Res<Controls>,
+    mut language: ResMut<Language>,
+    mut sounds: MessageWriter<Sound>,
+) {
+    if controls.language {
+        *language = language.other();
+        sounds.write(Sound::Confirm);
+    }
+}
+
+fn refresh_title(
+    language: Res<Language>,
+    device: Res<Device>,
+    save: Res<Save>,
+    mut headings: Query<(Ref<Heading>, &mut Text2d)>,
+) {
+    for (heading, mut text) in &mut headings {
+        if heading.is_added() || language.is_changed() || device.is_changed() {
+            text.0 = heading.words(*language, *device, &save);
         }
-        (Chapter::EndlessDelivery, _) => "How far can you get?".to_owned(),
-        (_, Some(best)) => format!("Medals {}/3   Cakes {}", best.medals, best.fish_cake),
-        (_, None) => "Not delivered yet".to_owned(),
+    }
+}
+
+impl Heading {
+    fn words(&self, language: Language, device: Device, save: &Save) -> String {
+        match *self {
+            Self::Subtitle => language.text(phrase(
+                "The Case of the Stolen Soup",
+                "Zagadka skradzionej zupy",
+            )),
+            Self::Play => language.text(match device {
+                Device::Keyboard => phrase(
+                    "A / D to choose     Space or click to play",
+                    "A / D — wybór     Spacja lub kliknięcie — graj",
+                ),
+                Device::Gamepad => phrase(
+                    "Stick or D-pad to choose     Bottom button to play",
+                    "Gałka lub krzyżak — wybór     Dolny przycisk — graj",
+                ),
+            }),
+            Self::Chapter(chapter) => chapter.title(language),
+            Self::Boast(chapter) => return boast(chapter, save, language),
+            Self::Time(time) => return language.best_time(time),
+            Self::Switch => language.text(phrase("Polski", "English")),
+            Self::Shortcut => match device {
+                Device::Keyboard => "L",
+                Device::Gamepad => language.text(phrase("Right bumper", "RB / R1")),
+            },
+        }
+        .to_owned()
+    }
+}
+
+fn boast(chapter: Chapter, save: &Save, language: Language) -> String {
+    match (chapter, save.best(chapter)) {
+        (Chapter::EndlessDelivery, _) if save.best_run > 0 => language.best_score(save.best_run),
+        (Chapter::EndlessDelivery, _) => language
+            .text(phrase("How far can you get?", "Jak daleko dobiegniesz?"))
+            .to_owned(),
+        (_, Some(best)) => match language {
+            Language::English => format!("Medals {}/3   Cakes {}", best.medals, best.fish_cake),
+            Language::Polish => format!("Medale {}/3   Spiralki {}", best.medals, best.fish_cake),
+        },
+        (_, None) => language
+            .text(phrase("Not delivered yet", "Brak wyników"))
+            .to_owned(),
     }
 }
 

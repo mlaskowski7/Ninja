@@ -1,5 +1,6 @@
 use bevy::prelude::*;
 
+use super::i18n::{Language, Phrase};
 use super::tea_break::Talk;
 use super::text::label;
 use super::{Screen, Step};
@@ -9,7 +10,7 @@ const WHISPER_DEPTH: f32 = 50.0;
 
 #[derive(Message, Debug, Clone, Copy)]
 pub struct Whisper {
-    pub words: &'static str,
+    pub words: Phrase,
     pub at: Vec2,
     pub seconds: f32,
 }
@@ -25,13 +26,17 @@ pub fn plugin(app: &mut App) {
         .add_systems(Update, (speak, fade).chain().in_set(Step::Show));
 }
 
-fn speak(mut commands: Commands, mut whispers: MessageReader<Whisper>) {
+fn speak(language: Res<Language>, mut commands: Commands, mut whispers: MessageReader<Whisper>) {
     for whisper in whispers.read() {
         commands.spawn((
             Fading {
                 left: whisper.seconds,
             },
-            label(whisper.words, 28.0, whisper.at.extend(WHISPER_DEPTH)),
+            label(
+                language.text(whisper.words),
+                28.0,
+                whisper.at.extend(WHISPER_DEPTH),
+            ),
             DespawnOnExit(Screen::Playing),
         ));
     }

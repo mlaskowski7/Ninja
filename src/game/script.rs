@@ -1,5 +1,6 @@
 use super::cast::Speaker::{Auntie, BigGramps, Hero, Narrator, Shogun, Suzu};
 use super::cast::{Face, Speaker};
+use super::i18n::{Phrase, phrase};
 use crate::art::Villager;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -38,7 +39,7 @@ pub struct Scene {
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Line {
     pub speaker: Speaker,
-    pub words: &'static str,
+    pub words: Phrase,
     pub scene: Scene,
 }
 
@@ -46,7 +47,7 @@ const fn prop(actor: Actor, x: f32, size: f32) -> Prop {
     Prop { actor, x, size }
 }
 
-const fn line(speaker: Speaker, words: &'static str, scene: Scene) -> Line {
+const fn line(speaker: Speaker, words: Phrase, scene: Scene) -> Line {
     Line {
         speaker,
         words,
@@ -104,69 +105,116 @@ const ROAD_AHEAD: Scene = Scene {
 pub const PROLOGUE: &[Line] = &[
     line(
         Narrator,
-        "For 400 years the village of Nabe has kept one pot of soup alive:\nthe Eternal Broth.",
+        phrase(
+            "For 400 years the village of Nabe has kept one pot of soup alive:\nthe Eternal Broth.",
+            "We wsi Nabe od czterystu lat na ogniu stoi ten sam garnek.\nA w nim pyrka Wieczny Rosół.",
+        ),
         FEAST,
     ),
     line(
         Narrator,
-        "Once a year even the dead climb out of bed for a bowl.\nThen they say thank you and go back to sleep.",
+        phrase(
+            "Once a year even the dead climb out of bed for a bowl.\nThen they say thank you and go back to sleep.",
+            "Raz do roku nawet zmarli wstają na miseczkę.\nPotem grzecznie dziękują i wracają spać.",
+        ),
         FEAST,
     ),
     line(
         Narrator,
-        "Last night, somebody in very shiny shoes\nwalked into the kitchen...",
+        phrase(
+            "Last night, somebody in very shiny shoes\nwalked into the kitchen...",
+            "Zeszłej nocy do kuchni zakradł się ktoś\nw bardzo błyszczących butach…",
+        ),
         THEFT,
     ),
-    line(Narrator, "...and walked out with the pot.", EMPTY_KITCHEN),
+    line(
+        Narrator,
+        phrase("...and walked out with the pot.", "…i wyszedł z garnkiem."),
+        EMPTY_KITCHEN,
+    ),
     line(
         Auntie,
-        "{hero}! The dead are awake, the soup is gone,\nand they have started nibbling the neighbours!",
+        phrase(
+            "{hero}! The dead are awake, the soup is gone,\nand they have started nibbling the neighbours!",
+            "{hero}! Zmarli wstali, zupy nie ma,\na oni już podgryzają sąsiadów!",
+        ),
         SHOP,
     ),
-    line(Hero, "Who took it?", SHOP),
+    line(Hero, phrase("Who took it?", "Kto zabrał garnek?"), SHOP),
     line(
         Auntie,
-        "All I found was a delivery slip. \"EXPRESS\",\nstamped in gold.",
+        phrase(
+            "All I found was a delivery slip. \"EXPRESS\",\nstamped in gold.",
+            "Został tylko kwit z pieczątką.\nZłote litery. „EKSPRES”.",
+        ),
         SHOP,
     ),
     line(
         Hero,
-        "Express. That is who Suzu left us for.\nMy own sister.",
+        phrase(
+            "Express. That is who Suzu left us for.\nMy own sister.",
+            "Ekspres. To do nich odeszła Suzu.\nMoja własna siostra.",
+        ),
         MEMORY,
     ),
     line(
         Auntie,
-        "You lost one race to her and never ran again.\nTonight the whole village needs you to run.",
+        phrase(
+            "You lost one race to her and never ran again.\nTonight the whole village needs you to run.",
+            "Jeden przegrany wyścig z Suzu i koniec biegania?\nDziś cała wioska na ciebie liczy.",
+        ),
         SHOP,
     ),
-    line(Hero, "Then I will run. Keep the noodles warm.", ROAD_AHEAD),
+    line(
+        Hero,
+        phrase(
+            "Then I will run. Keep the noodles warm.",
+            "No to biegnę. Pilnuj, żeby makaron nie wystygł.",
+        ),
+        ROAD_AHEAD,
+    ),
 ];
 
 pub const EPILOGUE: &[Line] = &[
     line(
         BigGramps,
-        "Ahh. First in the queue since 1626,\nand finally a snack.",
+        phrase(
+            "Ahh. First in the queue since 1626,\nand finally a snack.",
+            "Od 1626 roku pierwszy w kolejce.\nNareszcie coś na ząb!",
+        ),
         AFTER_THE_QUEUE,
     ),
     line(
         Hero,
-        "The courier with the pot. Which way?",
+        phrase(
+            "The courier with the pot. Which way?",
+            "Ta kurierka z garnkiem. Dokąd pobiegła?",
+        ),
         AFTER_THE_QUEUE,
     ),
     line(
         BigGramps,
-        "Towards the lanterns. Fast as the wind.\nCried the whole way, though.",
+        phrase(
+            "Towards the lanterns. Fast as the wind.\nCried the whole way, though.",
+            "Tam, gdzie lampiony. Pędziła jak wiatr.\nTylko że całą drogę płakała.",
+        ),
         AFTER_THE_QUEUE,
     ),
-    line(Hero, "Suzu? Crying?", MEMORY),
+    line(Hero, phrase("Suzu? Crying?", "Suzu? Płakała?"), MEMORY),
     line(
         BigGramps,
-        "\"I have to,\" she said. \"If he does not get his soup,\nhe will boil the whole valley.\"",
+        phrase(
+            "\"I have to,\" she said. \"If he does not get his soup,\nhe will boil the whole valley.\"",
+            "Mówiła: „Muszę. Jak on nie dostanie zupy,\nto ugotuje całą dolinę”.",
+        ),
         AFTER_THE_QUEUE,
     ),
     line(
         Hero,
-        "He? So somebody is making her do this...\nHold on, Suzu. I am coming.",
+        phrase(
+            "He? So somebody is making her do this...\nHold on, Suzu. I am coming.",
+            "On? Ktoś ją do tego zmusza…\nTrzymaj się, Suzu. Już biegnę!",
+        ),
         ROAD_AHEAD,
     ),
 ];
@@ -204,61 +252,109 @@ const TOGETHER: Scene = Scene {
 pub const INTO_TOWN: &[Line] = &[
     line(
         Narrator,
-        "Lantern Town never sleeps. Tonight it smells of fireworks,\nburnt sugar... and very old soup.",
+        phrase(
+            "Lantern Town never sleeps. Tonight it smells of fireworks,\nburnt sugar... and very old soup.",
+            "Miasto Lampionów nigdy nie śpi. Dziś pachnie tu prochem,\nprzypalonym cukrem i… bardzo starą zupą.",
+        ),
         NIGHT_ARRIVAL,
     ),
     line(
         Hero,
-        "That is our broth. She went over the roofs.\nOf course she did.",
+        phrase(
+            "That is our broth. She went over the roofs.\nOf course she did.",
+            "Nasz rosół! Pobiegła po dachach.\nNo jasne. Bo po co ulicą?",
+        ),
         NIGHT_ARRIVAL,
     ),
     line(
         Narrator,
-        "Every summer {hero} and Suzu raced across these roofs.\nSuzu always won, and always waited at the end.",
+        phrase(
+            "Every summer {hero} and Suzu raced across these roofs.\nSuzu always won, and always waited at the end.",
+            "Co lato na tych dachach trwał wyścig. {hero} kontra Suzu.\nSuzu zawsze wygrywała. I zawsze czekała na mecie.",
+        ),
         CHILDHOOD,
     ),
     line(
         Narrator,
-        "Then one summer she came home in shiny shoes,\nand she did not wait any more.",
+        phrase(
+            "Then one summer she came home in shiny shoes,\nand she did not wait any more.",
+            "Aż pewnego lata wróciła do domu w błyszczących butach.\nI już nie czekała.",
+        ),
         CHILDHOOD,
     ),
     line(
         Hero,
-        "I am not racing you tonight, Suzu.\nI am catching you.",
+        phrase(
+            "I am not racing you tonight, Suzu.\nI am catching you.",
+            "Dziś się z tobą nie ścigam, Suzu.\nDziś cię dogonię.",
+        ),
         NIGHT_ARRIVAL,
     ),
 ];
 
 pub const SISTERS_TRUTH: &[Line] = &[
-    line(Suzu, "You got fast.", REUNION),
+    line(Suzu, phrase("You got fast.", "Ale masz tempo!"), REUNION),
     line(
         Hero,
-        "You cried all the way from Nabe.\nThat slows people down. What is going on?",
+        phrase(
+            "You cried all the way from Nabe.\nThat slows people down. What is going on?",
+            "A ty płaczesz od samego Nabe.\nTrudno tak biec. Co się stało?",
+        ),
         REUNION,
     ),
     line(
         Suzu,
-        "Shogun Kurogane owns the Express. He eats and eats,\nand nothing tastes of anything any more.",
+        phrase(
+            "Shogun Kurogane owns the Express. He eats and eats,\nand nothing tastes of anything any more.",
+            "Ekspres należy do szoguna Kurogane.\nJe i je, ale nie czuje żadnego smaku.",
+        ),
         STOLEN_POT,
     ),
     line(
         Suzu,
-        "He swore to boil our whole valley for broth unless\nI brought him the pot. I thought I was saving you.",
+        phrase(
+            "He swore to boil our whole valley for broth unless\nI brought him the pot. I thought I was saving you.",
+            "Jak nie dam mu garnka, cała dolina\npójdzie na rosół. Chciałam cię ratować.",
+        ),
         STOLEN_POT,
     ),
-    line(Hero, "You could have asked me for help.", REUNION),
     line(
-        Suzu,
-        "You stopped running, remember?\nI thought there was nobody left to ask.",
+        Hero,
+        phrase(
+            "You could have asked me for help.",
+            "Mogłaś mnie poprosić o pomoc.",
+        ),
         REUNION,
     ),
-    line(Hero, "There is now. Where is it?", REUNION),
     line(
         Suzu,
-        "In the Steam Keep, already on his stove.\nHe serves it at sunrise.",
+        phrase(
+            "You stopped running, remember?\nI thought there was nobody left to ask.",
+            "Przecież już nie biegasz, pamiętasz?\nMyślałam, że nie mam kogo prosić.",
+        ),
+        REUNION,
+    ),
+    line(
+        Hero,
+        phrase("There is now. Where is it?", "Już masz. Gdzie jest garnek?"),
+        REUNION,
+    ),
+    line(
+        Suzu,
+        phrase(
+            "In the Steam Keep, already on his stove.\nHe serves it at sunrise.",
+            "W Parowej Twierdzy. Już jest na ogniu.\nO świcie szogun podaje do stołu.",
+        ),
         TOGETHER,
     ),
-    line(Hero, "Then we run. Together this time.", TOGETHER),
+    line(
+        Hero,
+        phrase(
+            "Then we run. Together this time.",
+            "No to w drogę. Teraz biegniemy razem.",
+        ),
+        TOGETHER,
+    ),
 ];
 
 const ALONE: Scene = Scene {
@@ -289,20 +385,44 @@ const LONG_TABLE: Scene = Scene {
 pub const INTO_THE_KEEP: &[Line] = &[
     line(
         Narrator,
-        "The Steam Keep. A thousand pots on the boil,\nand not one guest.",
+        phrase(
+            "The Steam Keep. A thousand pots on the boil,\nand not one guest.",
+            "Parowa Twierdza. Na ogniu tysiąc garnków.\nPrzy stole ani jednego gościa.",
+        ),
         ALONE,
     ),
     line(
         Suzu,
-        "He cooks all night and eats alone.\nThe kettles do whatever he shouts.",
+        phrase(
+            "He cooks all night and eats alone.\nThe kettles do whatever he shouts.",
+            "Gotuje całą noc, a potem je sam.\nTylko krzyknie, a czajniki już słuchają.",
+        ),
         TOGETHER,
     ),
-    line(Hero, "And you worked here?", TOGETHER),
-    line(Suzu, "The shoes were very shiny.", TOGETHER),
-    line(Hero, "Race you to the kitchen?", TOGETHER),
+    line(
+        Hero,
+        phrase("And you worked here?", "I ty tu pracowałaś?"),
+        TOGETHER,
+    ),
     line(
         Suzu,
-        "Fine. But this time\nI will wait for you at the end.",
+        phrase(
+            "The shoes were very shiny.",
+            "No co? Te buty tak się błyszczały…",
+        ),
+        TOGETHER,
+    ),
+    line(
+        Hero,
+        phrase("Race you to the kitchen?", "Kto pierwszy w kuchni?"),
+        TOGETHER,
+    ),
+    line(
+        Suzu,
+        phrase(
+            "Fine. But this time\nI will wait for you at the end.",
+            "Dobra. Tylko tym razem\npoczekam na ciebie na mecie.",
+        ),
         TOGETHER,
     ),
 ];
@@ -310,41 +430,77 @@ pub const INTO_THE_KEEP: &[Line] = &[
 pub const SUPPER: &[Line] = &[
     line(
         Shogun,
-        "Take it, then. I had a whole spoonful.\nI tasted nothing. I never taste anything.",
+        phrase(
+            "Take it, then. I had a whole spoonful.\nI tasted nothing. I never taste anything.",
+            "Bierzcie ten garnek. Cała łyżka rosołu\ni ani śladu smaku. Jak zawsze.",
+        ),
         SURRENDER,
     ),
-    line(Hero, "Who did you eat it with?", SURRENDER),
-    line(Shogun, "With?", SURRENDER),
-    line(Suzu, "Oh no. Nobody ever told him.", SURRENDER),
     line(
         Hero,
-        "Soup tastes of whoever is sitting next to you.\nGet your helmet. You are coming with us.",
+        phrase("Who did you eat it with?", "A z kim jadłeś?"),
+        SURRENDER,
+    ),
+    line(Shogun, phrase("With?", "Z kim?"), SURRENDER),
+    line(
+        Suzu,
+        phrase(
+            "Oh no. Nobody ever told him.",
+            "Ojej. Nikt mu nie powiedział.",
+        ),
+        SURRENDER,
+    ),
+    line(
+        Hero,
+        phrase(
+            "Soup tastes of whoever is sitting next to you.\nGet your helmet. You are coming with us.",
+            "Smak zupy zależy od tego, kto siedzi obok.\nBierz hełm. Idziesz z nami.",
+        ),
         SURRENDER,
     ),
     line(
         Narrator,
-        "So that morning the village of Nabe put out\na very, very long table.",
+        phrase(
+            "So that morning the village of Nabe put out\na very, very long table.",
+            "I tak tego ranka w Nabe stanął długi,\nnaprawdę bardzo długi stół.",
+        ),
         LONG_TABLE,
     ),
-    line(BigGramps, "First in the queue. Again.", LONG_TABLE),
+    line(
+        BigGramps,
+        phrase("First in the queue. Again.", "Pierwszy w kolejce. Znowu."),
+        LONG_TABLE,
+    ),
     line(
         Shogun,
-        "It tastes of ginger. And smoke. And... noise?\nIT TASTES OF NOISE!",
+        phrase(
+            "It tastes of ginger. And smoke. And... noise?\nIT TASTES OF NOISE!",
+            "Czuję imbir. I dym. I… gwar?\nTA ZUPA SMAKUJE GWAREM!",
+        ),
         LONG_TABLE,
     ),
     line(
         Auntie,
-        "That means he likes it.\n{hero}! Seconds for the big one!",
+        phrase(
+            "That means he likes it.\n{hero}! Seconds for the big one!",
+            "Czyli mu smakuje.\n{hero}! Dolej temu dużemu!",
+        ),
         LONG_TABLE,
     ),
     line(
         Narrator,
-        "The dead said thank you and went back to bed.\nSuzu kept her job, and swapped the shoes.",
+        phrase(
+            "The dead said thank you and went back to bed.\nSuzu kept her job, and swapped the shoes.",
+            "Zmarli podziękowali i wrócili spać.\nSuzu została w Ekspresie. Zmieniła tylko buty.",
+        ),
         LONG_TABLE,
     ),
     line(
         Narrator,
-        "And every summer two ninjas race across the rooftops.\nWhoever wins, waits at the end.",
+        phrase(
+            "And every summer two ninjas race across the rooftops.\nWhoever wins, waits at the end.",
+            "A co lato na dachach znów trwa wyścig.\nKto wygra, czeka na mecie.",
+        ),
         CHILDHOOD_AGAIN,
     ),
 ];

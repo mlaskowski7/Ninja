@@ -7,6 +7,7 @@ use super::cast::{Speaker, script, spawn_ninja_figure, spawn_portrait};
 use super::effects::Burst;
 use super::gallery::Gallery;
 use super::hero::Hero;
+use super::i18n::{Language, Phrase};
 use super::sound::Sound;
 use super::tea_break::Talk;
 use super::text::handwriting;
@@ -24,7 +25,7 @@ const CAMEO_GRAVITY: f32 = 1300.0;
 #[derive(Component, Debug, Clone, Copy)]
 pub struct Chat {
     pub speaker: Speaker,
-    pub words: &'static str,
+    pub words: Phrase,
 }
 
 #[derive(Message, Debug, Clone, Copy)]
@@ -38,7 +39,7 @@ struct ChatBox {
 
 #[derive(Component, Debug)]
 pub struct Cameo {
-    words: &'static str,
+    words: Phrase,
     patience: f32,
     velocity: Vec2,
     has_spoken: bool,
@@ -66,7 +67,7 @@ pub fn spawn_cameo(
     gallery: &Gallery,
     at: Vec2,
     load: Load,
-    words: &'static str,
+    words: Phrase,
 ) {
     commands
         .spawn((
@@ -106,6 +107,7 @@ fn overhear(
 }
 
 fn open_box(
+    language: Res<Language>,
     mut commands: Commands,
     gallery: Res<Gallery>,
     mut lines: MessageReader<Say>,
@@ -119,7 +121,8 @@ fn open_box(
     for entity in &open {
         commands.entity(entity).despawn();
     }
-    let seconds = BASE_SECONDS + chat.words.len() as f32 * SECONDS_PER_LETTER;
+    let words = script(language.text(chat.words));
+    let seconds = BASE_SECONDS + words.chars().count() as f32 * SECONDS_PER_LETTER;
     commands
         .spawn((
             ChatBox { left: seconds },
@@ -135,15 +138,11 @@ fn open_box(
                 Transform::from_xyz(-262.0, 0.0, 1.0),
             );
             card.spawn(handwriting(
-                chat.speaker.name(),
+                chat.speaker.name(*language),
                 21.0,
                 vec3(-200.0, 42.0, 1.0),
             ));
-            card.spawn(handwriting(
-                script(chat.words),
-                21.0,
-                vec3(-200.0, 13.0, 1.0),
-            ));
+            card.spawn(handwriting(words, 21.0, vec3(-200.0, 13.0, 1.0)));
         });
 }
 

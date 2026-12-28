@@ -6,6 +6,7 @@ use super::effects::{Burst, HitStop};
 use super::foe::Foe;
 use super::gallery::Picture;
 use super::hero::{Action, Hero};
+use super::i18n::phrase;
 use super::pickups::Hazard;
 use super::projectiles::hits_wall;
 use super::sound::Sound;
@@ -119,7 +120,7 @@ fn return_to_sender(
         bursts.write(Burst::Sparks(spot));
         sounds.write(Sound::Return);
         whispers.write(Whisper {
-            words: "Return to sender!",
+            words: phrase("Return to sender!", "Zwrot do nadawcy!"),
             at: spot + Vec2::Y * 50.0,
             seconds: 0.9,
         });

@@ -143,6 +143,11 @@ fn main() -> AppExit {
     let scene = Scene::requested();
     let mut app = App::new();
     prepare(&mut app, scene);
+    if let Some(code) = env::args().find_map(|arg| arg.strip_prefix("--lang=").map(str::to_owned)) {
+        app.insert_resource(
+            ninja::game::i18n::Language::from_code(&code).expect("use --lang=en or --lang=pl"),
+        );
+    }
     app.insert_resource(scene)
         .insert_resource(scene.chapter())
         .add_systems(

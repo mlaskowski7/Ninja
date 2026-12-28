@@ -1,5 +1,6 @@
 use super::cast::Speaker::Hero;
 use super::course::{Course, Thing};
+use super::i18n::phrase;
 use crate::art::Villager::{Grandpa, Granny, Kid};
 
 pub fn lantern_night() -> Course {
@@ -18,7 +19,7 @@ fn onto_the_roofs(course: Course) -> Course {
         .with(
             Thing::Chat(
                 Hero,
-                "Lantern Town. Everybody is at the festival,\nso nobody is on the roofs. Almost nobody.",
+                phrase("Lantern Town. Everybody is at the festival,\nso nobody is on the roofs. Almost nobody.", "Miasto Lampionów. Wszyscy na festynie,\nwięc dachy puste. No, prawie."),
             ),
             240.0,
         )
@@ -44,11 +45,20 @@ fn special_delivery(course: Course) -> Course {
         .ground(1500.0)
         .with(Thing::NoodleStand, 170.0)
         .with(Thing::ChopstickBundle, 330.0)
-        .with(Thing::Sign("Slash a parcel:\nreturn to sender!"), 560.0)
+        .with(
+            Thing::Sign(phrase(
+                "Slash a parcel:\nreturn to sender!",
+                "Odbij paczkę\nmieczem!",
+            )),
+            560.0,
+        )
         .with(
             Thing::Chat(
                 Hero,
-                "Express couriers! Their parcels have spikes.\nWho puts spikes on a parcel?",
+                phrase(
+                    "Express couriers! Their parcels have spikes.\nWho puts spikes on a parcel?",
+                    "Ekspres! Ich paczki mają kolce.\nKto przyczepia kolce do paczek?",
+                ),
             ),
             420.0,
         )
@@ -69,7 +79,13 @@ fn firework_alley(course: Course) -> Course {
         .climb(-30.0)
         .ground(1500.0)
         .with(Thing::NoodleStand, 160.0)
-        .with(Thing::Sign("Festival fireworks!\nWait for it..."), 380.0)
+        .with(
+            Thing::Sign(phrase(
+                "Festival fireworks!\nWait for it...",
+                "Fajerwerki!\nPoczekaj…",
+            )),
+            380.0,
+        )
         .with(Thing::Firework, 620.0)
         .fish_cake_row(690.0, 40.0, 3)
         .with(Thing::Firework, 900.0)
@@ -96,7 +112,10 @@ fn washing_day(course: Course) -> Course {
         .fish_cake_row(-480.0, 170.0, 3)
         .ledge(-220.0, 60.0, 170.0)
         .with(
-            Thing::Suzu("{hero}, go home! He is watching.\nI cannot lose this parcel."),
+            Thing::Suzu(phrase(
+                "{hero}, go home! He is watching.\nI cannot lose this parcel.",
+                "{hero}, wracaj do domu! On patrzy.\nNie mogę zgubić tej przesyłki.",
+            )),
             560.0,
         )
         .with(Thing::Onigiri, 160.0)
@@ -114,7 +133,7 @@ fn festival_square(course: Course) -> Course {
         .with(
             Thing::Chat(
                 Hero,
-                "\"He.\" Always \"he\". When I find out\nwho \"he\" is, he gets a dumpling too.",
+                phrase("\"He.\" Always \"he\". When I find out\nwho \"he\" is, he gets a dumpling too.", "Ciągle tylko „on” i „on”. Jak go znajdę,\nteż dostanie pierożkiem."),
             ),
             230.0,
         )
@@ -143,7 +162,13 @@ fn top_of_the_town(course: Course) -> Course {
         .ground(1900.0)
         .with(Thing::NoodleStand, 160.0)
         .with(
-            Thing::Chat(Hero, "She stopped running.\nSuzu never stops running."),
+            Thing::Chat(
+                Hero,
+                phrase(
+                    "She stopped running.\nSuzu never stops running.",
+                    "Zatrzymała się.\nSuzu nigdy się nie zatrzymuje.",
+                ),
+            ),
             230.0,
         )
         .with(Thing::SuzuFight, 1250.0)

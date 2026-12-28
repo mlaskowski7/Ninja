@@ -8,6 +8,7 @@ use super::chat::Chat;
 use super::effects::{Burst, HitStop, Shake};
 use super::foe::Foe;
 use super::hero::Hero;
+use super::i18n::{Language, Phrase, phrase};
 use super::shogun::Shogun;
 use super::sound::{Sound, Tune};
 use super::stage::Rewind;
@@ -33,19 +34,19 @@ pub enum Fight {
 #[derive(Component, Debug)]
 pub struct Boss {
     pub home: Vec2,
-    pub title: &'static str,
+    pub title: Phrase,
     pub fight: Fight,
 }
 
 #[derive(Component, Debug)]
 pub struct Temper {
     speaker: Speaker,
-    outbursts: &'static [(f32, &'static str)],
+    outbursts: &'static [(f32, Phrase)],
     next: usize,
 }
 
 impl Temper {
-    pub fn new(speaker: Speaker, outbursts: &'static [(f32, &'static str)]) -> Self {
+    pub fn new(speaker: Speaker, outbursts: &'static [(f32, Phrase)]) -> Self {
         Self {
             speaker,
             outbursts,
@@ -67,7 +68,7 @@ struct BarFill;
 struct BossName;
 
 impl Boss {
-    pub fn new(home: Vec2, title: &'static str) -> Self {
+    pub fn new(home: Vec2, title: Phrase) -> Self {
         Self {
             home,
             title,
@@ -114,6 +115,7 @@ pub fn plugin(app: &mut App) {
 }
 
 fn begin(
+    language: Res<Language>,
     mut commands: Commands,
     hero: Single<&Transform, With<Hero>>,
     mut boss: Single<&mut Boss>,
@@ -126,7 +128,7 @@ fn begin(
     }
     boss.fight = Fight::On;
     solids.0.extend(boss.walls());
-    spawn_bar(&mut commands, boss.title);
+    spawn_bar(&mut commands, language.text(boss.title));
     sounds.write(Sound::Alert);
     tunes.write(Tune::Boss);
 }
@@ -146,7 +148,7 @@ fn burst_out(mut commands: Commands, boss: Single<(&Boss, &Foe, &mut Temper)>) {
     commands.spawn((
         Chat {
             speaker: temper.speaker,
-            words,
+            words: *words,
         },
         Transform::from_xyz(f32::MIN, 0.0, 0.0),
         DespawnOnExit(Screen::Playing),
@@ -231,18 +233,25 @@ fn spawn_bar(commands: &mut Commands, title: &'static str) {
 }
 
 fn pin_bar(
+    language: Res<Language>,
     gaze: Res<Gaze>,
     boss: Single<(&Foe, Has<Shogun>), With<Boss>>,
-    mut name: Single<&mut Text2d, With<Boss>>,
+    mut name: Single<&mut Text2d, With<BossName>>,
     mut bar: Single<&mut Transform, With<Bar>>,
     mut fill: Single<&mut Sprite, With<BarFill>>,
 ) {
     let (foe, is_shogun) = *boss;
     if is_shogun {
         let prompt = if foe.is_guarded {
-            "Kurogane   /   Guard up! Bat back the rice"
+            language.text(phrase(
+                "Kurogane   /   Guard up! Bat back the rice",
+                "Kurogane   /   Osłona! Odbijaj ryż",
+            ))
         } else {
-            "Kurogane   /   Overheated! Slash now"
+            language.text(phrase(
+                "Kurogane   /   Overheated! Slash now",
+                "Kurogane   /   Przegrzany! Teraz tnij!",
+            ))
         };
         if name.0 != prompt {
             name.0 = prompt.to_owned();
@@ -265,6 +274,37 @@ mod tests {
     use crate::game::hero::MAX_ONIGIRI;
 
     #[test]
+    fn shogun_hint_tracks_the_guard_on_the_bar() {
+        let mut app = App::new();
+        app.insert_resource(Language::Polish)
+            .init_resource::<Gaze>()
+            .add_systems(Update, pin_bar);
+        let world = app.world_mut();
+        let boss = world
+            .spawn((
+                Boss::new(Vec2::ZERO, phrase("Shogun", "Szogun")),
+                Shogun::default(),
+                Foe::new(1, Grit::Steadfast),
+            ))
+            .id();
+        spawn_bar(&mut world.commands(), "Kurogane");
+        world.flush();
+        for (guarded, hint) in [(true, "Odbijaj ryż"), (false, "Teraz tnij")] {
+            app.world_mut()
+                .get_mut::<Foe>(boss)
+                .expect("boss")
+                .is_guarded = guarded;
+            app.update();
+            let world = app.world_mut();
+            let name = world
+                .query_filtered::<&Text2d, With<BossName>>()
+                .single(world)
+                .expect("one boss bar");
+            assert!(name.0.contains(hint));
+        }
+    }
+
+    #[test]
     fn final_serving_cancels_the_last_hit_and_clears_the_arena() {
         let mut app = App::new();
         app.init_resource::<HitStop>()
@@ -280,7 +320,7 @@ mod tests {
             .spawn((Hero::default(), Hero::body(), Transform::default()))
             .id();
         let shot = world.spawn(ArenaProp).id();
-        let mut boss = Boss::new(Vec2::ZERO, "Boss");
+        let mut boss = Boss::new(Vec2::ZERO, phrase("Boss", "Szef"));
         boss.fight = Fight::On;
         world.resource_mut::<Solids>().0.extend(boss.walls());
         let mut foe = Foe::new(1, Grit::Steadfast);

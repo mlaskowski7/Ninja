@@ -5,6 +5,7 @@ use super::effects::Burst;
 use super::foe::{Foe, Grit};
 use super::gallery::Gallery;
 use super::hero::{Action, Hero};
+use super::i18n::{Phrase, phrase};
 use super::puppet::{Puppet, spawn_puppet};
 use super::rig::Rig;
 use super::sound::Sound;
@@ -122,10 +123,10 @@ impl Trade {
         }
     }
 
-    fn goodbye(self) -> &'static str {
+    fn goodbye(self) -> Phrase {
         match self {
-            Self::Courier => "Yum. I quit!",
-            Self::Kettlebot => "Phew. Tea time!",
+            Self::Courier => phrase("Yum. I quit!", "Mniam! Rzucam tę robotę!"),
+            Self::Kettlebot => phrase("Phew. Tea time!", "Uff! Czas na herbatę!"),
         }
     }
 }

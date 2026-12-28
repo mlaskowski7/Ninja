@@ -1,6 +1,7 @@
 use bevy::prelude::*;
 
 use super::Step;
+use super::i18n::{Language, Phrase, fixed};
 
 const STICK_DEADZONE: f32 = 0.3;
 
@@ -22,11 +23,12 @@ pub enum Deed {
     Confirm,
     Pause,
     Quit,
+    Language,
     Adjust(Setting),
 }
 
 impl Deed {
-    const ALL: [Self; 12] = [
+    const ALL: [Self; 13] = [
         Self::Left,
         Self::Right,
         Self::Jump,
@@ -36,6 +38,7 @@ impl Deed {
         Self::Confirm,
         Self::Pause,
         Self::Quit,
+        Self::Language,
         Self::Adjust(Setting::Music),
         Self::Adjust(Setting::Effects),
         Self::Adjust(Setting::Shake),
@@ -52,6 +55,7 @@ impl Deed {
             Self::Confirm => &[KeyCode::Space, KeyCode::Enter],
             Self::Pause => &[KeyCode::Escape],
             Self::Quit => &[KeyCode::Backspace],
+            Self::Language => &[KeyCode::KeyL],
             Self::Adjust(Setting::Music) => &[KeyCode::KeyM],
             Self::Adjust(Setting::Effects) => &[KeyCode::KeyV],
             Self::Adjust(Setting::Shake) => &[KeyCode::KeyR],
@@ -69,6 +73,7 @@ impl Deed {
             Self::Throw => GamepadButton::North,
             Self::Pause => GamepadButton::Start,
             Self::Quit => GamepadButton::Select,
+            Self::Language => GamepadButton::RightTrigger,
             Self::Adjust(Setting::Music) => GamepadButton::DPadUp,
             Self::Adjust(Setting::Effects) => GamepadButton::DPadDown,
             Self::Adjust(Setting::Shake) => GamepadButton::LeftTrigger,
@@ -87,6 +92,7 @@ pub struct Controls {
     pub confirm: bool,
     pub pause: bool,
     pub quit: bool,
+    pub language: bool,
     pub adjust: Option<Setting>,
 }
 
@@ -110,6 +116,7 @@ impl Controls {
             Deed::Confirm => self.confirm = true,
             Deed::Pause => self.pause = true,
             Deed::Quit => self.quit = true,
+            Deed::Language => self.language = true,
             Deed::Adjust(setting) => self.adjust = Some(setting),
         }
     }
@@ -125,6 +132,7 @@ impl Controls {
             Deed::Confirm => self.confirm,
             Deed::Pause => self.pause,
             Deed::Quit => self.quit,
+            Deed::Language => self.language,
             Deed::Adjust(setting) => self.adjust == Some(setting),
         }
     }
@@ -138,14 +146,24 @@ pub enum Device {
 }
 
 #[derive(Component)]
-pub struct Prompt(pub &'static str, pub &'static str);
+pub struct Prompt(pub Phrase, pub Phrase);
 
-fn show_prompts(device: Res<Device>, mut prompts: Query<(&Prompt, &mut Text2d)>) {
+impl Prompt {
+    pub fn keys(key: &'static str, button: &'static str) -> Self {
+        Self(fixed(key), fixed(button))
+    }
+}
+
+fn show_prompts(
+    language: Res<Language>,
+    device: Res<Device>,
+    mut prompts: Query<(&Prompt, &mut Text2d)>,
+) {
     for (prompt, mut text) in &mut prompts {
-        let words = match *device {
+        let words = language.text(match *device {
             Device::Keyboard => prompt.0,
             Device::Gamepad => prompt.1,
-        };
+        });
         if text.0 != words {
             text.0 = words.to_owned();
         }
@@ -184,7 +202,8 @@ fn stick_direction(pads: &Query<&Gamepad>) -> f32 {
 }
 
 pub fn plugin(app: &mut App) {
-    app.init_resource::<Controls>()
+    app.init_resource::<Language>()
+        .init_resource::<Controls>()
         .init_resource::<Device>()
         .add_systems(Update, (read_controls, detect_device).in_set(Step::Sense))
         .add_systems(
@@ -259,7 +278,8 @@ mod tests {
     #[test]
     fn held_stick_cannot_steer_against_keyboard_input() {
         let mut app = App::new();
-        app.init_resource::<Controls>()
+        app.init_resource::<Language>()
+            .init_resource::<Controls>()
             .init_resource::<ButtonInput<KeyCode>>()
             .add_systems(Update, read_controls);
         let mut pad = Gamepad::default();
