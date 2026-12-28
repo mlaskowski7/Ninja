@@ -166,14 +166,6 @@ fn lay_out_caps(
     for (entity, _) in &rows {
         commands.entity(entity).despawn();
     }
-    let hints = HINTS
-        .iter()
-        .filter(|hint| abilities.include(hint.deed))
-        .map(|hint| match *device {
-            Device::Gamepad => pad_hint(hint),
-            Device::Keyboard => *hint,
-        });
-    let mut x = -hints.clone().map(|hint| hint.width()).sum::<f32>() / 2.0;
     commands
         .spawn((
             CapRow(abilities, *device),
@@ -181,31 +173,53 @@ fn lay_out_caps(
             Visibility::default(),
             DespawnOnExit(Screen::Playing),
         ))
-        .with_children(|row| {
-            for hint in hints {
-                let cap_width = hint.size.width();
-                let mut key = row.spawn((
-                    cap(&gallery, hint.deed, hint.size, hint.key),
-                    Transform::from_xyz(x + cap_width / 2.0, 0.0, 0.0),
-                ));
-                if *device == Device::Gamepad {
-                    let pad = &gallery.scenic;
-                    let glyph = match hint.deed {
-                        Deed::Jump => Some(&pad.south),
-                        Deed::Throw => Some(&pad.north),
-                        Deed::Slide => Some(&pad.east),
-                        Deed::Slash => Some(&pad.west),
-                        _ => None,
-                    };
-                    if let Some(picture) = glyph {
-                        key.insert(picture.sprite());
-                    }
-                }
-                let words_middle = x + cap_width + hint.words_width / 2.0;
-                row.spawn(label(hint.action, 18.0, vec3(words_middle, 0.0, 0.0)));
-                x += hint.width();
-            }
+        .with_children(|row| draw_hints(row, &gallery, abilities, *device));
+}
+
+fn draw_hints(
+    row: &mut ChildSpawnerCommands,
+    gallery: &Gallery,
+    abilities: Abilities,
+    device: Device,
+) {
+    let hints = HINTS
+        .iter()
+        .filter(|hint| abilities.include(hint.deed))
+        .map(|hint| match device {
+            Device::Gamepad => pad_hint(hint),
+            Device::Keyboard => *hint,
         });
+    let mut x = -hints.clone().map(|hint| hint.width()).sum::<f32>() / 2.0;
+    for hint in hints {
+        let cap_width = hint.size.width();
+        let place = Transform::from_xyz(x + cap_width / 2.0, 0.0, 0.0);
+        if let Some(glyph) = face_button(gallery, device, hint.deed) {
+            let key = Keycap {
+                deed: hint.deed,
+                size: glyph.size(),
+            };
+            row.spawn((key, glyph.sprite(), place));
+        } else {
+            row.spawn((cap(gallery, hint.deed, hint.size, hint.key), place));
+        }
+        let middle = x + cap_width + hint.words_width / 2.0;
+        row.spawn(label(hint.action, 18.0, vec3(middle, 0.0, 0.0)));
+        x += hint.width();
+    }
+}
+
+fn face_button(gallery: &Gallery, device: Device, deed: Deed) -> Option<&super::gallery::Picture> {
+    if device == Device::Keyboard {
+        return None;
+    }
+    let pad = &gallery.scenic;
+    match deed.button() {
+        GamepadButton::South => Some(&pad.south),
+        GamepadButton::North => Some(&pad.north),
+        GamepadButton::East => Some(&pad.east),
+        GamepadButton::West => Some(&pad.west),
+        _ => None,
+    }
 }
 
 fn pin_caps(gaze: Res<Gaze>, mut row: Single<&mut Transform, With<CapRow>>) {
@@ -261,10 +275,7 @@ fn light_up(
     for (cap, mut sprite) in &mut caps {
         let is_down = controls.is_doing(cap.deed)
             || keys.any_pressed(cap.deed.keys())
-            || cap
-                .deed
-                .button()
-                .is_some_and(|button| pads.iter().any(|pad| pad.pressed(button)));
+            || pads.iter().any(|pad| pad.pressed(cap.deed.button()));
         sprite.color = if is_down { PRESSED_TINT } else { Color::WHITE };
     }
 }
@@ -276,7 +287,7 @@ mod tests {
 
     use super::*;
 
-    fn controls_after_click(cursor: Vec2) -> Controls {
+    fn controls_after_click(cursor: Vec2, scale: f32) -> Controls {
         let mut app = App::new();
         app.init_resource::<Controls>()
             .init_resource::<Time<Virtual>>()
@@ -305,7 +316,9 @@ mod tests {
                 deed: Deed::Jump,
                 size: vec2(120.0, 50.0),
             },
-            GlobalTransform::from_xyz(1200.0, -250.0, 0.0),
+            GlobalTransform::from(
+                Transform::from_xyz(1200.0, -250.0, 0.0).with_scale(Vec3::splat(scale)),
+            ),
         ));
         app.world_mut()
             .resource_mut::<ButtonInput<MouseButton>>()
@@ -316,13 +329,20 @@ mod tests {
 
     #[test]
     fn clicking_a_keycap_does_what_the_key_does() {
-        let controls = controls_after_click(vec2(840.0, 660.0));
+        let controls = controls_after_click(vec2(840.0, 660.0), 1.0);
         assert!(controls.jump && controls.is_jump_held);
     }
 
     #[test]
+    fn hit_area_follows_a_scaled_button_to_its_visible_edge() {
+        let near_edge = vec2(910.0, 660.0);
+        assert!(controls_after_click(near_edge, 1.3).jump);
+        assert!(!controls_after_click(near_edge, 1.0).jump);
+    }
+
+    #[test]
     fn clicking_beside_a_keycap_does_nothing() {
-        let controls = controls_after_click(vec2(640.0, 360.0));
+        let controls = controls_after_click(vec2(640.0, 360.0), 1.0);
         assert_eq!(controls, Controls::default());
     }
 

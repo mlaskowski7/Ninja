@@ -50,7 +50,8 @@ Updated 2026-12-28.
 
 - Keyboard, mouse and controller prompts follow the last input. Use the stick
   or D-pad to choose a chapter, Start or Esc to skip a scene, Select or Backspace
-  to return to the title from tea or results.
+  to return to the title from tea or results. Direction keys take priority
+  over a held stick, and button pictures use the same bindings as movement.
 
 - In the tea break, click the controls or press M, V and R to adjust music,
   effects and camera shake independently. Settings live beside the save in
