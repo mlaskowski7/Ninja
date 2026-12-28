@@ -1,7 +1,7 @@
 use bevy::prelude::*;
 
 use super::camera::{Gaze, VIEW_HEIGHT, half_view};
-use super::controls::{Controls, Deed, read_controls};
+use super::controls::{Controls, Deed, Device, read_controls};
 use super::gallery::Gallery;
 use super::hero::Hero;
 use super::text::{ink_label, label};
@@ -19,7 +19,7 @@ pub struct Keycap {
 }
 
 #[derive(Component, Debug)]
-struct CapRow(Abilities);
+struct CapRow(Abilities, Device);
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Abilities {
@@ -138,7 +138,18 @@ impl Abilities {
     }
 }
 
+fn pad_hint(hint: &Hint) -> Hint {
+    let (size, key) = match hint.deed {
+        Deed::Left => (CapSize::Small, "<"),
+        Deed::Right => (CapSize::Small, ">"),
+        Deed::Pause => (CapSize::Wide, "Start"),
+        _ => (CapSize::Small, ""),
+    };
+    Hint { size, key, ..*hint }
+}
+
 fn lay_out_caps(
+    device: Res<Device>,
     mut commands: Commands,
     gallery: Res<Gallery>,
     clock: Res<Time<Virtual>>,
@@ -146,17 +157,26 @@ fn lay_out_caps(
     rows: Query<(Entity, &CapRow)>,
 ) {
     let abilities = Abilities::of(&hero, &clock);
-    if rows.iter().any(|(_, row)| row.0 == abilities) {
+    if rows
+        .iter()
+        .any(|(_, row)| row.0 == abilities && row.1 == *device)
+    {
         return;
     }
     for (entity, _) in &rows {
         commands.entity(entity).despawn();
     }
-    let hints = HINTS.iter().filter(|hint| abilities.include(hint.deed));
-    let mut x = -hints.clone().map(Hint::width).sum::<f32>() / 2.0;
+    let hints = HINTS
+        .iter()
+        .filter(|hint| abilities.include(hint.deed))
+        .map(|hint| match *device {
+            Device::Gamepad => pad_hint(hint),
+            Device::Keyboard => *hint,
+        });
+    let mut x = -hints.clone().map(|hint| hint.width()).sum::<f32>() / 2.0;
     commands
         .spawn((
-            CapRow(abilities),
+            CapRow(abilities, *device),
             Transform::default(),
             Visibility::default(),
             DespawnOnExit(Screen::Playing),
@@ -164,10 +184,23 @@ fn lay_out_caps(
         .with_children(|row| {
             for hint in hints {
                 let cap_width = hint.size.width();
-                row.spawn((
+                let mut key = row.spawn((
                     cap(&gallery, hint.deed, hint.size, hint.key),
                     Transform::from_xyz(x + cap_width / 2.0, 0.0, 0.0),
                 ));
+                if *device == Device::Gamepad {
+                    let pad = &gallery.scenic;
+                    let glyph = match hint.deed {
+                        Deed::Jump => Some(&pad.south),
+                        Deed::Throw => Some(&pad.north),
+                        Deed::Slide => Some(&pad.east),
+                        Deed::Slash => Some(&pad.west),
+                        _ => None,
+                    };
+                    if let Some(picture) = glyph {
+                        key.insert(picture.sprite());
+                    }
+                }
                 let words_middle = x + cap_width + hint.words_width / 2.0;
                 row.spawn(label(hint.action, 18.0, vec3(words_middle, 0.0, 0.0)));
                 x += hint.width();
@@ -203,7 +236,8 @@ pub fn click_caps(
     };
     let clicked = caps.iter().find(|(cap, place)| {
         let is_usable = !clock.is_paused() || matches!(cap.deed, Deed::Pause | Deed::Quit);
-        is_usable && Rect::from_center_size(place.translation().truncate(), cap.size).contains(spot)
+        let local = place.affine().inverse().transform_point3(spot.extend(0.0));
+        is_usable && Rect::from_center_size(Vec2::ZERO, cap.size).contains(local.truncate())
     });
     if let Some((cap, _)) = clicked {
         controls.hold(cap.deed);
@@ -219,11 +253,17 @@ pub fn click_onwards(mouse: Res<ButtonInput<MouseButton>>, mut controls: ResMut<
 
 fn light_up(
     keys: Res<ButtonInput<KeyCode>>,
+    pads: Query<&Gamepad>,
     controls: Res<Controls>,
     mut caps: Query<(&Keycap, &mut Sprite)>,
 ) {
     for (cap, mut sprite) in &mut caps {
-        let is_down = controls.is_doing(cap.deed) || keys.any_pressed(cap.deed.keys());
+        let is_down = controls.is_doing(cap.deed)
+            || keys.any_pressed(cap.deed.keys())
+            || cap
+                .deed
+                .button()
+                .is_some_and(|button| pads.iter().any(|pad| pad.pressed(button)));
         sprite.color = if is_down { PRESSED_TINT } else { Color::WHITE };
     }
 }

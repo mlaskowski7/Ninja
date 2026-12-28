@@ -4,7 +4,7 @@ use bevy::prelude::*;
 use rand::seq::IndexedRandom;
 
 use super::camera::{Gaze, VIEW_HEIGHT};
-use super::controls::{Controls, Deed};
+use super::controls::{Controls, Deed, Prompt};
 use super::gallery::Gallery;
 use super::keycaps::{CapSize, cap};
 use super::puppet::{HeroPuppet, Part};
@@ -129,8 +129,14 @@ fn set_table(commands: &mut Commands, gallery: &Gallery, center: Vec2) {
                 cap(gallery, Deed::Quit, CapSize::Wide, "Give up"),
                 Transform::from_xyz(100.0, -265.0, 1.0).with_scale(Vec3::splat(1.3)),
             ));
-            card.spawn(label("Esc", 18.0, vec3(-100.0, -312.0, 1.0)));
-            card.spawn(label("Backspace", 18.0, vec3(100.0, -312.0, 1.0)));
+            card.spawn((
+                Prompt("Esc", "Start"),
+                label("", 18.0, vec3(-100.0, -312.0, 1.0)),
+            ));
+            card.spawn((
+                Prompt("Backspace", "Select"),
+                label("", 18.0, vec3(100.0, -312.0, 1.0)),
+            ));
         });
 }
 

@@ -90,7 +90,7 @@ pictures!(ItemPictures from ItemArt {
     sawhorse, log, slash, spark, steam, leaf, gate, sign, panel, card, shockwave,
 });
 pictures!(ScenicPictures from ScenicArt {
-    stone_lantern, boulder, flowers, bunting, drum, cushion, teacup, small_key, wide_key,
+    stone_lantern, boulder, flowers, bunting, drum, cushion, teacup, small_key, wide_key, south, north, west, east,
     pot, chat_panel, auntie,
 });
 pictures!(TownPictures from TownArt { lamp, cat, chimney, laundry, parcel, mortar, fountain });

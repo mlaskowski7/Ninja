@@ -32,10 +32,14 @@ Updated 2026-12-28.
   (`src/game/save.rs`). Hidden runs never read or write it.
 - Daylight and ground colours change along the level.
 
+- Keyboard, mouse and controller prompts follow the last input. Use the stick
+  or D-pad to choose a chapter, Start or Esc to skip a scene, Select or Backspace
+  to return to the title from tea or results.
+
 ## Next
 
 1. Balance everything after the owner has played it.
-2. Ideas: gamepad glyphs, more endless sections, volume control.
+2. Ideas: more endless sections, volume control.
 
 ## Known gaps
 

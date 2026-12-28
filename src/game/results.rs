@@ -3,6 +3,7 @@ use bevy::prelude::*;
 use super::Screen;
 use super::camera::Gaze;
 use super::chapter::Chapter;
+use super::controls::Prompt;
 use super::gallery::{Gallery, Picture};
 use super::pickups::Journey;
 use super::save::Save;
@@ -69,11 +70,17 @@ fn fill_delivery(
     );
     card.spawn(ink_label(summary, 26.0, vec3(0.0, -105.0, 0.2)));
     let prompt = if chapter.sequel().is_some() {
-        "Space or click for the next chapter"
+        Prompt(
+            "Space or click for next chapter     Backspace for title",
+            "Bottom button for next chapter     Select for title",
+        )
     } else {
-        "The End. Thank you for playing!"
+        Prompt(
+            "The End!   Space or click for title",
+            "The End!   Bottom button for title",
+        )
     };
-    card.spawn(label(prompt, 26.0, vec3(0.0, -225.0, 0.2)));
+    card.spawn((prompt, label("", 23.0, vec3(0.0, -225.0, 0.2))));
 }
 
 fn pin_medal(
@@ -119,9 +126,11 @@ fn fill_run(card: &mut ChildSpawnerCommands, journey: &Journey, save: &Save) {
         26.0,
         vec3(0.0, -95.0, 0.2),
     ));
-    card.spawn(label(
-        "Space to run again, Backspace for the title",
-        26.0,
-        vec3(0.0, -225.0, 0.2),
+    card.spawn((
+        Prompt(
+            "Space to run again     Backspace for title",
+            "Bottom button to run again     Select for title",
+        ),
+        label("", 23.0, vec3(0.0, -225.0, 0.2)),
     ));
 }

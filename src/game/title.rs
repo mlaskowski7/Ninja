@@ -1,7 +1,7 @@
 use bevy::prelude::*;
 
 use super::chapter::Chapter;
-use super::controls::{Controls, Deed};
+use super::controls::{Controls, Prompt};
 use super::gallery::Gallery;
 use super::keycaps::cursor_spot;
 use super::save::Save;
@@ -69,11 +69,11 @@ fn show_title(mut commands: Commands, gallery: Res<Gallery>, save: Res<Save>) {
             rest: -158.0,
             phase: 0.0,
         },
-        label(
-            "Pick a chapter, then press Space or click",
-            30.0,
-            vec3(0.0, -158.0, CARD_DEPTH),
+        Prompt(
+            "A / D to choose     Space or click to play",
+            "Stick or D-pad to choose     Bottom button to play",
         ),
+        label("", 30.0, vec3(0.0, -158.0, CARD_DEPTH)),
         scoped.clone(),
     ));
     let heads = [
@@ -135,16 +135,19 @@ fn boast(chapter: Chapter, save: &Save) -> String {
 }
 
 fn choose_chapter(
-    keys: Res<ButtonInput<KeyCode>>,
+    controls: Res<Controls>,
+    mut previous: Local<f32>,
     mouse: Res<ButtonInput<MouseButton>>,
     window: Single<&Window>,
     view: Single<(&Projection, &Transform), With<Camera2d>>,
     boards: Query<(&Board, &Transform)>,
     mut chapter: ResMut<Chapter>,
 ) {
-    let wanted = if keys.any_just_pressed(Deed::Right.keys()) {
+    let pressed = controls.direction != *previous;
+    *previous = controls.direction;
+    let wanted = if pressed && controls.direction > 0.0 {
         chapter.next()
-    } else if keys.any_just_pressed(Deed::Left.keys()) {
+    } else if pressed && controls.direction < 0.0 {
         chapter.previous()
     } else if mouse.just_pressed(MouseButton::Left) {
         let (projection, camera) = *view;

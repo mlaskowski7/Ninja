@@ -45,7 +45,7 @@ impl Deed {
         keys.iter().copied()
     }
 
-    fn button(self) -> Option<GamepadButton> {
+    pub(super) fn button(self) -> Option<GamepadButton> {
         match self {
             Self::Left => Some(GamepadButton::DPadLeft),
             Self::Right => Some(GamepadButton::DPadRight),
@@ -54,7 +54,7 @@ impl Deed {
             Self::Slash => Some(GamepadButton::West),
             Self::Throw => Some(GamepadButton::North),
             Self::Pause => Some(GamepadButton::Start),
-            Self::Quit => None,
+            Self::Quit => Some(GamepadButton::Select),
         }
     }
 }
@@ -110,9 +110,67 @@ impl Controls {
     }
 }
 
+#[derive(Resource, Debug, Default, PartialEq, Eq, Clone, Copy)]
+pub enum Device {
+    #[default]
+    Keyboard,
+    Gamepad,
+}
+
+#[derive(Component)]
+pub struct Prompt(pub &'static str, pub &'static str);
+
+fn show_prompts(device: Res<Device>, mut prompts: Query<(&Prompt, &mut Text2d)>) {
+    for (prompt, mut text) in &mut prompts {
+        let words = match *device {
+            Device::Keyboard => prompt.0,
+            Device::Gamepad => prompt.1,
+        };
+        if text.0 != words {
+            text.0 = words.to_owned();
+        }
+    }
+}
+
+fn detect_device(
+    keys: Res<ButtonInput<KeyCode>>,
+    mouse: Res<ButtonInput<MouseButton>>,
+    pads: Query<&Gamepad>,
+    mut device: ResMut<Device>,
+    mut stick: Local<f32>,
+) {
+    let direction = stick_direction(&pads);
+    let moved = direction != 0.0 && *stick != direction;
+    *stick = direction;
+    if pads.is_empty()
+        || mouse.just_pressed(MouseButton::Left)
+        || keys.get_just_pressed().next().is_some()
+    {
+        device.set_if_neq(Device::Keyboard);
+    } else if moved
+        || pads
+            .iter()
+            .any(|pad| pad.get_just_pressed().next().is_some())
+    {
+        device.set_if_neq(Device::Gamepad);
+    }
+}
+
+fn stick_direction(pads: &Query<&Gamepad>) -> f32 {
+    pads.iter()
+        .map(|pad| pad.left_stick().x)
+        .find(|x| x.abs() > STICK_DEADZONE)
+        .map_or(0.0, f32::signum)
+}
+
 pub fn plugin(app: &mut App) {
     app.init_resource::<Controls>()
-        .add_systems(Update, read_controls.in_set(Step::Sense));
+        .init_resource::<Device>()
+        .add_systems(Update, (read_controls, detect_device).in_set(Step::Sense))
+        .add_systems(
+            PostUpdate,
+            show_prompts.before(bevy::transform::TransformSystems::Propagate),
+        );
 }
 
 pub fn read_controls(
@@ -140,10 +198,9 @@ pub fn read_controls(
     if keys.any_pressed(Deed::Left.keys()) && keys.any_pressed(Deed::Right.keys()) {
         controls.direction = 0.0;
     }
-    for pad in &gamepads {
-        if pad.left_stick().x.abs() > STICK_DEADZONE {
-            controls.direction = pad.left_stick().x.signum();
-        }
+    let stick = stick_direction(&gamepads);
+    if stick != 0.0 {
+        controls.direction = stick;
     }
 }
 
@@ -159,5 +216,25 @@ mod tests {
             controls.press(deed);
             assert!(controls.is_doing(deed), "{deed:?} was lost");
         }
+    }
+
+    #[test]
+    fn controller_and_keyboard_can_trade_places_without_restarting() {
+        let mut app = App::new();
+        app.init_resource::<ButtonInput<KeyCode>>()
+            .init_resource::<ButtonInput<MouseButton>>()
+            .add_plugins(plugin);
+        let mut pad = Gamepad::default();
+        pad.digital_mut().press(GamepadButton::Select);
+        app.world_mut().spawn(pad);
+        app.update();
+        assert_eq!(*app.world().resource::<Device>(), Device::Gamepad);
+        assert!(app.world().resource::<Controls>().quit);
+        app.world_mut()
+            .resource_mut::<ButtonInput<KeyCode>>()
+            .press(KeyCode::Space);
+        app.update();
+        assert_eq!(*app.world().resource::<Device>(), Device::Keyboard);
+        assert!(app.world().resource::<Controls>().confirm);
     }
 }
