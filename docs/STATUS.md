@@ -13,6 +13,7 @@ Updated 2026-12-28.
 - Three kinds of Hungry villager, fish cakes to collect, onigiri as health.
 - Sound effects and music for the title and the level.
 - A bot that finishes the level silently and off-screen: `cargo run --example playtest`.
+  Append `--fast` for a 60 Hz simulation without graphics, screenshots or a window.
 - Mac app bundle with an icon: `tools/bundle_mac.sh`.
 
 - Story scenes, a stampede chase and the Big Gramps boss finish chapter 1.

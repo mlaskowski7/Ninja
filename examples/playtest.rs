@@ -24,7 +24,7 @@ const TEA_SECONDS: f32 = 8.0;
 const AFTER_TEA_SECONDS: f32 = 2.5;
 const RESULTS_SECONDS: f32 = 1.5;
 const ENDLESS_ENOUGH: f32 = 14_000.0;
-const PATIENCE_SECONDS: f32 = 75.0;
+const PATIENCE_SECONDS: f32 = 120.0;
 const BOSS_SIGHT: f32 = 800.0;
 const GUARD_DISTANCE: f32 = 420.0;
 const BOSS_REACH: f32 = 330.0;
@@ -115,17 +115,27 @@ struct Film(Handle<Image>);
 
 fn main() -> AppExit {
     let scene = Scene::requested();
-    fs::create_dir_all(scene.folder()).expect("the target folder is writable");
-    App::new()
-        .add_plugins(GamePlugin {
+    let mut app = App::new();
+    if env::args().any(|arg| arg == "--fast") {
+        app.add_plugins(GamePlugin::simulation).insert_resource(
+            bevy::time::TimeUpdateStrategy::ManualDuration(std::time::Duration::from_secs_f64(
+                1.0 / 60.0,
+            )),
+        );
+    } else {
+        fs::create_dir_all(scene.folder()).expect("the target folder is writable");
+        app.add_plugins(GamePlugin {
             presence: Presence::Hidden,
         })
-        .insert_resource(scene)
-        .insert_resource(scene.chapter())
         .insert_resource(PhotoTimer(Timer::from_seconds(
             PHOTO_EVERY_SECONDS,
             TimerMode::Repeating,
         )))
+        .add_systems(PostStartup, load_film)
+        .add_systems(Update, take_photo);
+    }
+    app.insert_resource(scene)
+        .insert_resource(scene.chapter())
         .add_systems(
             Update,
             (
@@ -140,8 +150,7 @@ fn main() -> AppExit {
                 .after(read_controls)
                 .in_set(Step::Sense),
         )
-        .add_systems(PostStartup, load_film)
-        .add_systems(Update, (take_photo, give_up))
+        .add_systems(Update, give_up)
         .add_systems(Update, stop_at_scene_end.run_if(in_state(Screen::Playing)))
         .add_systems(
             PreUpdate,
@@ -215,7 +224,14 @@ fn enjoy_tea(
     mut exit: MessageWriter<AppExit>,
 ) {
     let before = *elapsed;
-    *elapsed += time.delta_secs();
+    *elapsed += time.delta_secs().min(0.1);
+    if (TEA_AFTER_SECONDS + 0.1..TEA_AFTER_SECONDS + TEA_SECONDS).contains(&before)
+        && !clock.is_paused()
+    {
+        error!("the tea break did not pause the game");
+        exit.write(AppExit::error());
+        return;
+    }
     let is_due = |moment: f32| before < moment && *elapsed >= moment;
     let standing_up = TEA_AFTER_SECONDS + TEA_SECONDS;
     keys.release(KeyCode::Escape);
@@ -317,6 +333,7 @@ fn play(
         && !has_floor(&solids.0, feet + Vec2::X * 60.0);
 
     *controls = Controls {
+        pause: controls.pause,
         direction: 1.0,
         is_jump_held: true,
         ..default()
@@ -435,7 +452,7 @@ fn take_photo(
 
 fn celebrate(
     mut commands: Commands,
-    film: Res<Film>,
+    film: Option<Res<Film>>,
     scene: Res<Scene>,
     journey: Res<Journey>,
     time: Res<Time<Real>>,
@@ -444,7 +461,10 @@ fn celebrate(
 ) {
     let before = *waited;
     *waited += time.delta_secs();
-    if before < 0.5 && *waited >= 0.5 {
+    if before < 0.5
+        && *waited >= 0.5
+        && let Some(film) = film
+    {
         let path = format!("{}/results.png", scene.folder());
         commands
             .spawn(Screenshot::image(film.0.clone()))

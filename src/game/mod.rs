@@ -99,9 +99,30 @@ impl Plugin for GamePlugin {
                 })
                 // Its shutdown sometimes deadlocks on macOS and leaves the app hanging after quit.
                 .disable::<PipelinedRenderingPlugin>(),
-        )
+        );
+        self.install(app);
+    }
+}
+
+impl GamePlugin {
+    pub fn simulation(app: &mut App) {
+        app.add_plugins((
+            MinimalPlugins,
+            bevy::log::LogPlugin::default(),
+            bevy::state::app::StatesPlugin,
+            bevy::input::InputPlugin,
+            TransformPlugin,
+        ))
+        .init_resource::<Assets<Image>>();
+        Self {
+            presence: Presence::Hidden,
+        }
+        .install(app);
+    }
+
+    fn install(&self, app: &mut App) {
         // Keep projectiles, chases and attack timers on the same step as body movement.
-        .insert_resource(Time::<Virtual>::from_max_delta(
+        app.insert_resource(Time::<Virtual>::from_max_delta(
             std::time::Duration::from_secs_f64(1.0 / 30.0),
         ))
         .init_state::<Screen>()
