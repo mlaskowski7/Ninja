@@ -10,6 +10,7 @@ const SHEET_FOLDER: &str = "target/art";
 
 fn main() -> anyhow::Result<()> {
     fs::create_dir_all(SHEET_FOLDER).context("creating the art sheet folder")?;
+    save(&ninja::art::title(), "title")?;
     save(&scene(), "scene")?;
     save(&items(), "items")?;
     save(&town(), "town")?;

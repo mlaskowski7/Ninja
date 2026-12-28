@@ -45,25 +45,26 @@ pub fn plugin(app: &mut App) {
 fn show_title(mut commands: Commands, gallery: Res<Gallery>, save: Res<Save>) {
     hang_boards(&mut commands, &gallery, &save);
     let scoped = DespawnOnExit(Screen::Title);
-    for (index, letter) in ["N", "I", "N", "J", "A"].into_iter().enumerate() {
-        let offset = index as f32 - 2.0;
-        commands.spawn((
-            Floating {
-                rest: 345.0,
-                phase: index as f32 * 0.6,
-            },
-            label(letter, 170.0, vec3(offset * 118.0, 345.0, CARD_DEPTH)),
-            scoped.clone(),
-        ));
-    }
     commands.spawn((
-        label(
-            "The Case of the Stolen Soup",
-            34.0,
-            vec3(0.0, 212.0, CARD_DEPTH),
-        ),
+        Floating {
+            rest: 355.0,
+            phase: 0.0,
+        },
+        gallery.logo.sprite(),
+        Transform::from_xyz(0.0, 355.0, CARD_DEPTH),
         scoped.clone(),
     ));
+    commands
+        .spawn((
+            gallery.ribbon.sprite(),
+            Transform::from_xyz(0.0, 229.0, CARD_DEPTH),
+            scoped.clone(),
+        ))
+        .with_child(label(
+            "The Case of the Stolen Soup",
+            30.0,
+            vec3(0.0, 1.0, 0.2),
+        ));
     commands.spawn((
         Floating {
             rest: -158.0,

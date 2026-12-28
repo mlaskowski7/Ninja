@@ -102,6 +102,8 @@ pictures!(SceneryPictures from SceneryArt { sky, mountains, hills, grove, foregr
 
 #[derive(Resource, Debug)]
 pub struct Gallery {
+    pub logo: Picture,
+    pub ribbon: Picture,
     pub hero: NinjaPictures,
     pub suzu: NinjaPictures,
     pub courier: NinjaPictures,
@@ -142,6 +144,8 @@ impl FromWorld for Gallery {
             })
             .collect();
         Self {
+            logo: Picture::develop(&crate::art::title(), &mut images),
+            ribbon: Picture::develop(&crate::art::ribbon(), &mut images),
             hero: NinjaPictures::develop(&NinjaArt::paint(Outfit::HERO), &mut images),
             suzu: NinjaPictures::develop(&NinjaArt::paint(Outfit::SUZU), &mut images),
             courier: NinjaPictures::develop(&NinjaArt::paint(Outfit::COURIER), &mut images),

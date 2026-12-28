@@ -4,7 +4,8 @@ Updated 2026-12-28.
 
 ## Works today
 
-- Title screen with a chapter picker, three full levels and a results card with medals.
+- An outlined, hand-drawn title and scarf ribbon keep the name legible across
+  all chapter backgrounds. Three full levels and a results card with medals.
 - Running, coyote time, jump buffering, double jump, slide, three-hit combo and
   throwing chopsticks. Noodle stands are checkpoints.
 - Slash, throw and slide accept taps up to 110 ms early. Parrying a parcel or
