@@ -28,6 +28,9 @@ pub struct ItemArt {
     pub panel: Canvas,
     pub card: Canvas,
     pub shockwave: Canvas,
+    pub shadow: Canvas,
+    pub warning: Canvas,
+    pub hud: Canvas,
 }
 
 impl ItemArt {
@@ -51,6 +54,9 @@ impl ItemArt {
             panel: panel(1020.0, 190.0),
             card: panel(660.0, 330.0),
             shockwave: shockwave(),
+            shadow: shadow(),
+            warning: warning(),
+            hud: hud(),
         }
     }
 }
@@ -399,5 +405,34 @@ fn shockwave() -> Canvas {
         ]);
         clip.fill(&glow, rgb(0xffd45c));
     });
+    canvas
+}
+
+fn shadow() -> Canvas {
+    let mut canvas = Canvas::centered(80.0, 18.0);
+    canvas.fill(&Shape::ellipse((0.0, 0.0), (39.0, 8.0)), rgba(INK, 0.22));
+    canvas.fill(&Shape::ellipse((0.0, 0.0), (28.0, 5.0)), rgba(INK, 0.27));
+    canvas
+}
+
+fn warning() -> Canvas {
+    let mut canvas = Canvas::centered(52.0, 56.0);
+    let flag = Shape::polygon(&[(0.0, -24.0), (22.0, 14.0), (-22.0, 14.0)]);
+    canvas.toon(&flag, SCARF);
+    canvas.fill(
+        &Shape::rounded_rect((0.0, -5.0), (5.0, 13.0), 2.5),
+        rgb(WHITE),
+    );
+    canvas.fill(&Shape::circle((0.0, 7.0), 3.0), rgb(WHITE));
+    canvas
+}
+
+fn hud() -> Canvas {
+    let mut canvas = Canvas::centered(252.0, 108.0);
+    let plaque = Shape::rounded_rect((0.0, 0.0), (246.0, 102.0), 22.0);
+    canvas.fill(&plaque, rgba(INK, 0.85));
+    canvas.stroke(&plaque, rgb(INK), 3.0);
+    let trim = Shape::rounded_rect((0.0, 0.0), (236.0, 92.0), 18.0);
+    canvas.stroke(&trim, rgba(GOLD, 0.72), 1.8);
     canvas
 }

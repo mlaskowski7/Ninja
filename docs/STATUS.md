@@ -31,6 +31,9 @@ Updated 2026-12-28.
 - Best results are saved to `~/Library/Application Support/Ninja/save.txt`
   (`src/game/save.rs`). Hidden runs never read or write it.
 - Daylight and ground colours change along the level.
+- A shadow marks the next landing surface. Steam vents and fireworks show a
+  growing warning before firing. The HUD maps noodle stands and the finish,
+  or tracks distance, guests and the personal best in Endless Run.
 
 - Keyboard, mouse and controller prompts follow the last input. Use the stick
   or D-pad to choose a chapter, Start or Esc to skip a scene, Select or Backspace

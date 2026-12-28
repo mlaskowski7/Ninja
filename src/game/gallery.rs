@@ -87,7 +87,7 @@ pictures!(NinjaPictures from NinjaArt {
 pictures!(HungryPictures from HungryArt { head, fed_head, jaw, body, hand, foot });
 pictures!(ItemPictures from ItemArt {
     chopsticks, fish_cake, onigiri, onigiri_eaten, noodle_stand, lantern_glow, sticky_bush,
-    sawhorse, log, slash, spark, steam, leaf, gate, sign, panel, card, shockwave,
+    sawhorse, log, slash, spark, steam, leaf, gate, sign, panel, card, shockwave, shadow, warning, hud,
 });
 pictures!(ScenicPictures from ScenicArt {
     stone_lantern, boulder, flowers, bunting, drum, cushion, teacup, small_key, wide_key, south, north, west, east,

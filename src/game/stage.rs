@@ -52,7 +52,7 @@ pub fn plugin(app: &mut App) {
         );
 }
 
-fn build_stage(
+pub(super) fn build_stage(
     mut commands: Commands,
     chapter: Res<Chapter>,
     gallery: Res<Gallery>,
@@ -202,6 +202,12 @@ fn hang_paintings(
 }
 
 fn spawn_hero(commands: &mut Commands, gallery: &Gallery) {
+    commands.spawn((
+        super::puppet::Shadow,
+        gallery.items.shadow.sprite(),
+        Transform::default(),
+        DespawnOnExit(Screen::Playing),
+    ));
     commands
         .spawn((
             Hero::default(),

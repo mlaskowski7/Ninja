@@ -1,6 +1,6 @@
 use bevy::prelude::*;
 
-use super::body::Body;
+use super::body::{Body, Solid, Solids};
 use super::foe::Foe;
 use super::gallery::{Gallery, NinjaPictures, Picture};
 use super::hero::{Action, Hero, SLASH_SECONDS};
@@ -64,7 +64,36 @@ impl Part {
     }
 }
 
+#[derive(Component)]
+pub(super) struct Shadow;
+
+fn landing_height(feet: Vec2, solids: &[Solid]) -> Option<f32> {
+    solids
+        .iter()
+        .filter(|solid| (solid.area.min.x..solid.area.max.x).contains(&feet.x))
+        .map(|solid| solid.area.max.y)
+        .filter(|&y| y <= feet.y + 0.01)
+        .max_by(f32::total_cmp)
+}
+
+fn cast_shadow(
+    player: Single<&Transform, With<Hero>>,
+    solids: Res<Solids>,
+    shadow: Single<(&mut Transform, &mut Visibility), (With<Shadow>, Without<Hero>)>,
+) {
+    let feet = player.translation.truncate();
+    let (mut place, mut visibility) = shadow.into_inner();
+    let Some(y) = landing_height(feet, &solids.0) else {
+        *visibility = Visibility::Hidden;
+        return;
+    };
+    *visibility = Visibility::Inherited;
+    place.translation = vec3(feet.x, y + 1.0, 1.0);
+    place.scale = Vec3::splat((1.0 - (feet.y - y) / 650.0).clamp(0.45, 1.0));
+}
+
 pub fn plugin(app: &mut App) {
+    app.add_systems(Update, cast_shadow.in_set(Step::Show));
     app.add_systems(
         Update,
         (
@@ -357,4 +386,18 @@ fn blink_when_hurt(hero: Single<&Hero>, mut puppet: Single<&mut Visibility, With
     } else {
         Visibility::Inherited
     };
+}
+
+#[cfg(test)]
+mod shadow_tests {
+    use super::*;
+    use crate::game::course::Course;
+
+    #[test]
+    fn shadow_only_marks_a_landing_below_the_hero() {
+        let path = Course::default().ground(200.0).ledge(40.0, 120.0, 100.0);
+        assert_eq!(landing_height(vec2(90.0, 145.0), &path.solids), Some(120.0));
+        assert_eq!(landing_height(vec2(90.0, 90.0), &path.solids), Some(0.0));
+        assert_eq!(landing_height(vec2(210.0, 90.0), &path.solids), None);
+    }
 }
