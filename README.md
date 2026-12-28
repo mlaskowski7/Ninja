@@ -6,6 +6,9 @@ get the village's stolen soup back before the hungry dead eat everything else.
 
 ![Choosing Lantern Night on the title screen](docs/images/title.png)
 
+**Po polsku** · Na ekranie tytułowym kliknij **Polski**, naciśnij **L** albo
+użyj **RB / R1** na padzie. Gra zapamięta twój wybór.
+
 ## Play
 
 On macOS, install [Rust](https://rustup.rs) 1.97 or newer.
@@ -29,6 +32,7 @@ To get an app you can double-click, run `tools/bundle_mac.sh` and open
 
 | Action | Keyboard | Controller |
 | --- | --- | --- |
+| Switch between English and Polish on the title screen | L | Right bumper |
 | Run or choose a chapter | Left / Right or A / D | Left stick or D-pad |
 | Confirm or advance dialogue | Space or Enter | Bottom face button |
 | Jump, then jump again in midair | Space, W or Up | Bottom face button |
@@ -41,6 +45,19 @@ To get an app you can double-click, run `tools/bundle_mac.sh` and open
 
 The gold dot on a controller prompt marks the face button to press. You can
 also click the chapter signs and on-screen controls.
+
+### Language
+
+English is the default. Choose **Polski** on the title screen to switch the
+story, signs, menus and controls to Polish. Choose **English** to switch back.
+Both languages use the same progress and records.
+
+<details>
+<summary>See the Polish opening scene</summary>
+
+![The opening of the story in Polish](docs/images/story-pl.png)
+
+</details>
 
 ### The delivery
 
@@ -78,7 +95,7 @@ captures frames in `target/playtest/`. The others simulate 60 updates per
 second without a window or graphics device.
 
 ```bash
-cargo run --example playtest -- tea
+cargo run --example playtest -- tea --lang=pl
 cargo run --example playtest -- shogun --fast
 cargo run --example playtest -- endless --fast --seed=1626
 ```

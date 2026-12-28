@@ -56,6 +56,30 @@ fn fill_delivery(
     save: &Save,
     language: Language,
 ) {
+    show_medals(card, gallery, journey, language);
+    let summary = match language {
+        Language::English => format!(
+            "Fish cakes {}/{}     Guests fed {}     Faints {}",
+            journey.fish_cake, journey.fish_cake_total, journey.fed, journey.faints
+        ),
+        Language::Polish => format!(
+            "Spiralki {}/{}     Nakarmieni: {}     Omdlenia: {}",
+            journey.fish_cake, journey.fish_cake_total, journey.fed, journey.faints
+        ),
+    };
+    card.spawn(ink_label(summary, 22.0, vec3(0.0, -85.0, 0.2)));
+    let previous = save.best(chapter).and_then(|best| best.fastest);
+    let timing = delivery_time(language, journey.hundredths(), previous);
+    card.spawn(ink_label(timing, 22.0, vec3(0.0, -121.0, 0.2)));
+    delivery_prompts(card, chapter);
+}
+
+fn show_medals(
+    card: &mut ChildSpawnerCommands,
+    gallery: &Gallery,
+    journey: &Journey,
+    language: Language,
+) {
     let medals = journey.medals();
     card.spawn(ink_label(
         language.text(phrase("Delivered!", "Udało się!")),
@@ -84,8 +108,9 @@ fn fill_delivery(
         let x = (index as f32 - 1.0) * 190.0;
         pin_medal(card, picture, words, x, is_earned);
     }
-    let time = journey.hundredths();
-    let previous = save.best(chapter).and_then(|best| best.fastest);
+}
+
+fn delivery_time(language: Language, time: u32, previous: Option<u32>) -> String {
     let comparison = match previous {
         Some(best) if time < best => format!(
             "{} {}",
@@ -97,24 +122,11 @@ fn fill_delivery(
             .text(phrase("First time recorded!", "Pierwszy wynik!"))
             .to_owned(),
     };
-    let summary = match language {
-        Language::English => format!(
-            "Fish cakes {}/{}     Guests fed {}     Faints {}",
-            journey.fish_cake, journey.fish_cake_total, journey.fed, journey.faints
-        ),
-        Language::Polish => format!(
-            "Spiralki {}/{}     Nakarmieni: {}     Omdlenia: {}",
-            journey.fish_cake, journey.fish_cake_total, journey.fed, journey.faints
-        ),
-    };
-    card.spawn(ink_label(summary, 22.0, vec3(0.0, -85.0, 0.2)));
-    let timing = format!(
+    format!(
         "{} {}     {comparison}",
         language.text(phrase("Time", "Czas")),
         language.clock(time)
-    );
-    card.spawn(ink_label(timing, 22.0, vec3(0.0, -121.0, 0.2)));
-    delivery_prompts(card, chapter);
+    )
 }
 
 fn delivery_prompts(card: &mut ChildSpawnerCommands, chapter: Chapter) {
@@ -206,6 +218,10 @@ fn fill_run(card: &mut ChildSpawnerCommands, journey: &Journey, save: &Save, lan
         26.0,
         vec3(0.0, -95.0, 0.2),
     ));
+    run_prompts(card);
+}
+
+fn run_prompts(card: &mut ChildSpawnerCommands) {
     card.spawn((
         Prompt(
             phrase(
@@ -234,6 +250,19 @@ fn fill_run(card: &mut ChildSpawnerCommands, journey: &Journey, save: &Save, lan
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn only_a_faster_delivery_announces_a_new_record() {
+        let language = Language::Polish;
+        assert_eq!(
+            delivery_time(language, 7125, Some(7200)),
+            "Czas 1:11,25     Rekord!     Poprzednio 1:12,00"
+        );
+        assert_eq!(
+            delivery_time(language, 7200, Some(7200)),
+            "Czas 1:12,00     Rekord 1:12,00"
+        );
+    }
 
     #[test]
     fn clock_carries_time_across_minute_boundaries() {

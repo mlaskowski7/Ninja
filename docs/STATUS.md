@@ -5,8 +5,8 @@ Updated 2026-12-28.
 ## Works today
 
 - On the title screen, click Polski or English, press L or use the right bumper.
-  The language is stored alongside the three levels in settings.txt. Older
-  settings keep their levels and default to English.
+  The game saves the language with music, effects and screen shake in
+  `settings.txt`. Existing preferences keep their values and default to English.
 - Story scenes, chat, signs, pickups and boss hints have Polish and English
   text. The typewriter and chat timing count characters in the selected language.
   Kurogane's hint now updates on the label attached to his health bar.
@@ -67,8 +67,10 @@ Updated 2026-12-28.
 ## Verification
 
 - Tests cover language-only preference changes, clicks on the language
-  button, both versions of every story page and the Polish guard hints.
-
+  button, both versions of every story page, tied times and the Polish guard hints.
+- Measured the width of all 47 story pages, signs, tutorial prompts, chapter
+  names and level dialogue in both languages with Bevy on Linux. See the
+  [Polish prologue](images/story-pl.png).
 - All twelve bot scenes passed off-screen on Linux with Bevy's X11 feature.
   The three boss runs began at their checkpoints. The Endless Run bot reached
   350 m. The separate `caught` scene deliberately stops and checks the results.
