@@ -25,7 +25,7 @@ fn stroll_out_of_the_village(course: Course) -> Course {
                 ),
                 phrase(
                     "Stick or D-pad to run\nBottom to jump",
-                    "Bieg: gałka lub krzyżak\nDolny: skok",
+                    "Gałka / krzyżak: bieg\nDolny: skok",
                 ),
             ),
             440.0,

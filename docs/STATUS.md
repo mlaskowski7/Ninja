@@ -10,6 +10,9 @@ Updated 2026-12-28.
 - Story scenes, chat, signs, pickups and boss hints have Polish and English
   text. The typewriter and chat timing count characters in the selected language.
   Kurogane's hint now updates on the label attached to his health bar.
+- The HUD, tea break, settings, button prompts and both results cards follow
+  the chosen language. Polish scores use punkt, punkty or punktów and times
+  use a decimal comma. Append `--lang=pl` to a playtest to see the Polish UI.
 - An outlined, hand-drawn title and scarf ribbon keep the name legible across
   all chapter backgrounds. Three full levels and a results card with medals.
 - Running, coyote time, jump buffering, double jump, slide, three-hit combo and

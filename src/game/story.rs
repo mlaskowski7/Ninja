@@ -11,7 +11,7 @@ use super::gallery::Gallery;
 use super::i18n::{Language, phrase};
 use super::script::{Actor, Light, Line, Prop, Scene};
 use super::sound::Sound;
-use super::text::{handwriting, label};
+use super::text::{handwriting, ink_label};
 use super::{Screen, Step};
 use crate::art::Villager;
 
@@ -144,7 +144,7 @@ fn show_card(
                         "Dolny przycisk — dalej     Start — pomiń",
                     ),
                 ),
-                label("", 20.0, vec3(0.0, -100.0, 1.0)),
+                ink_label("", 18.0, vec3(0.0, -73.0, 1.0)),
             ));
             if !is_narrated {
                 card.spawn(handwriting(

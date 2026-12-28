@@ -4,6 +4,7 @@ use super::camera::{Gaze, VIEW_HEIGHT, half_view};
 use super::controls::{Controls, Deed, Device, read_controls};
 use super::gallery::Gallery;
 use super::hero::Hero;
+use super::i18n::{Language, Phrase, phrase};
 use super::text::{ink_label, label};
 use super::{Screen, Step};
 
@@ -69,13 +70,49 @@ pub fn cap(gallery: &Gallery, deed: Deed, size: CapSize, words: &str) -> impl Bu
 }
 
 const HINTS: [Hint; 7] = [
-    Hint::new(Deed::Left, CapSize::Small, "A", "", 4.0),
-    Hint::new(Deed::Right, CapSize::Small, "D", "Run", 60.0),
-    Hint::new(Deed::Jump, CapSize::Wide, "Space", "Jump", 60.0),
-    Hint::new(Deed::Slash, CapSize::Small, "J", "Slash", 60.0),
-    Hint::new(Deed::Slide, CapSize::Small, "S", "Slide", 60.0),
-    Hint::new(Deed::Throw, CapSize::Small, "K", "Throw", 60.0),
-    Hint::new(Deed::Pause, CapSize::Small, "Esc", "Tea", 50.0),
+    Hint::new(Deed::Left, CapSize::Small, "A", phrase("", ""), 4.0),
+    Hint::new(
+        Deed::Right,
+        CapSize::Small,
+        "D",
+        phrase("Run", "Bieg"),
+        60.0,
+    ),
+    Hint::new(
+        Deed::Jump,
+        CapSize::Wide,
+        "Space",
+        phrase("Jump", "Skok"),
+        60.0,
+    ),
+    Hint::new(
+        Deed::Slash,
+        CapSize::Small,
+        "J",
+        phrase("Slash", "Cięcie"),
+        65.0,
+    ),
+    Hint::new(
+        Deed::Slide,
+        CapSize::Small,
+        "S",
+        phrase("Slide", "Wślizg"),
+        72.0,
+    ),
+    Hint::new(
+        Deed::Throw,
+        CapSize::Small,
+        "K",
+        phrase("Throw", "Rzut"),
+        60.0,
+    ),
+    Hint::new(
+        Deed::Pause,
+        CapSize::Small,
+        "Esc",
+        phrase("Tea", "Pauza"),
+        64.0,
+    ),
 ];
 
 #[derive(Debug, Clone, Copy)]
@@ -83,7 +120,7 @@ struct Hint {
     deed: Deed,
     size: CapSize,
     key: &'static str,
-    action: &'static str,
+    action: Phrase,
     words_width: f32,
 }
 
@@ -92,7 +129,7 @@ impl Hint {
         deed: Deed,
         size: CapSize,
         key: &'static str,
-        action: &'static str,
+        action: Phrase,
         words_width: f32,
     ) -> Self {
         Self {
@@ -149,6 +186,7 @@ fn pad_hint(hint: &Hint) -> Hint {
 }
 
 fn lay_out_caps(
+    language: Res<Language>,
     device: Res<Device>,
     mut commands: Commands,
     gallery: Res<Gallery>,
@@ -173,7 +211,7 @@ fn lay_out_caps(
             Visibility::default(),
             DespawnOnExit(Screen::Playing),
         ))
-        .with_children(|row| draw_hints(row, &gallery, abilities, *device));
+        .with_children(|row| draw_hints(row, &gallery, abilities, *device, *language));
 }
 
 fn draw_hints(
@@ -181,6 +219,7 @@ fn draw_hints(
     gallery: &Gallery,
     abilities: Abilities,
     device: Device,
+    language: Language,
 ) {
     let hints = HINTS
         .iter()
@@ -200,10 +239,19 @@ fn draw_hints(
             };
             row.spawn((key, glyph.sprite(), place));
         } else {
-            row.spawn((cap(gallery, hint.deed, hint.size, hint.key), place));
+            let key = if hint.deed == Deed::Jump {
+                language.text(phrase(hint.key, "Spacja"))
+            } else {
+                hint.key
+            };
+            row.spawn((cap(gallery, hint.deed, hint.size, key), place));
         }
         let middle = x + cap_width + hint.words_width / 2.0;
-        row.spawn(label(hint.action, 18.0, vec3(middle, 0.0, 0.0)));
+        row.spawn(label(
+            language.text(hint.action),
+            18.0,
+            vec3(middle, 0.0, 0.0),
+        ));
         x += hint.width();
     }
 }

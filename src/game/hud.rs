@@ -5,7 +5,7 @@ use super::chapter::Chapter;
 use super::course::{Course, Thing};
 use super::gallery::Gallery;
 use super::hero::{Hero, MAX_ONIGIRI};
-use super::i18n::Language;
+use super::i18n::{Language, phrase};
 use super::pickups::Journey;
 use super::save::Save;
 use super::text::label;
@@ -119,16 +119,19 @@ fn show_onigiri(
 }
 
 fn show_fish_cake(
+    language: Res<Language>,
     chapter: Res<Chapter>,
     journey: Res<Journey>,
     mut count: Single<&mut Text2d, With<FishCakeCount>>,
 ) {
     let words = if *chapter == Chapter::EndlessDelivery {
-        format!("{} points", journey.score())
+        language.points(journey.score())
     } else {
         format!(
-            "Fish cakes {}/{}",
-            journey.fish_cake, journey.fish_cake_total
+            "{} {}/{}",
+            language.text(phrase("Fish cakes", "Spiralki")),
+            journey.fish_cake,
+            journey.fish_cake_total
         )
     };
     if count.0 != words {
@@ -155,13 +158,15 @@ fn spawn_route(
             if *chapter == Chapter::EndlessDelivery {
                 panel.spawn((RunStats, label("", 21.0, vec3(0.0, 18.0, 0.2))));
                 let record = if save.best_run == 0 {
-                    "First run".to_string()
+                    language
+                        .text(phrase("First run", "Pierwszy bieg"))
+                        .to_owned()
                 } else {
-                    format!("Best {} pts", save.best_run)
+                    language.best_score(save.best_run)
                 };
                 panel.spawn(label(record, 20.0, vec3(0.0, -18.0, 0.2)));
             } else {
-                panel.spawn(label(chapter.title(*language), 22.0, vec3(0.0, 19.0, 0.2)));
+                panel.spawn(label(chapter.title(*language), 20.0, vec3(0.0, 19.0, 0.2)));
                 draw_track(panel, &gallery, &course);
             }
         });
@@ -215,8 +220,15 @@ fn track_hero(
     place.translation.x = track_x(player.translation.x, end.0);
 }
 
-fn show_run(journey: Res<Journey>, mut stats: Single<&mut Text2d, With<RunStats>>) {
-    let words = format!("{} m    {} fed", journey.metres(), journey.fed);
+fn show_run(
+    language: Res<Language>,
+    journey: Res<Journey>,
+    mut stats: Single<&mut Text2d, With<RunStats>>,
+) {
+    let words = match *language {
+        Language::English => format!("{} m    {} fed", journey.metres(), journey.fed),
+        Language::Polish => format!("{} m    Goście: {}", journey.metres(), journey.fed),
+    };
     if stats.0 != words {
         stats.0 = words;
     }

@@ -122,7 +122,7 @@ fn hang_boards(commands: &mut Commands, gallery: &Gallery, save: &Save) {
             .with_children(|board| {
                 board.spawn((
                     Heading::Chapter(chapter),
-                    label("", 25.0, vec3(0.0, 47.0, 0.1)),
+                    label("", 23.0, vec3(0.0, 47.0, 0.1)),
                 ));
                 board.spawn((
                     Heading::Boast(chapter),
@@ -209,7 +209,7 @@ impl Heading {
             Self::Switch => language.text(phrase("Polski", "English")),
             Self::Shortcut => match device {
                 Device::Keyboard => "L",
-                Device::Gamepad => language.text(phrase("Right bumper", "Prawy górny (RB)")),
+                Device::Gamepad => language.text(phrase("Right bumper", "RB / R1")),
             },
         }
         .to_owned()

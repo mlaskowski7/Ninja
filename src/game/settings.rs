@@ -2,7 +2,7 @@ use bevy::prelude::*;
 
 use super::controls::{Controls, Deed, Prompt, Setting};
 use super::gallery::Gallery;
-use super::i18n::Language;
+use super::i18n::{Language, phrase};
 use super::keycaps::{CapSize, Keycap, cap};
 use super::sound::Sound;
 use super::text::label;
@@ -99,25 +99,25 @@ fn adjust(
     }
 }
 
-pub fn place(card: &mut ChildSpawnerCommands, gallery: &Gallery) {
+pub fn place(card: &mut ChildSpawnerCommands, gallery: &Gallery, language: Language) {
     for (x, setting, title, prompt) in [
         (
             -200.0,
             Setting::Music,
-            "Music",
-            Prompt::keys("M", "D-pad up"),
+            language.text(phrase("Music", "Muzyka")),
+            Prompt(phrase("M", "M"), phrase("D-pad up", "Krzyżak w górę")),
         ),
         (
             0.0,
             Setting::Effects,
-            "Effects",
-            Prompt::keys("V", "D-pad down"),
+            language.text(phrase("Effects", "Efekty")),
+            Prompt(phrase("V", "V"), phrase("D-pad down", "Krzyżak w dół")),
         ),
         (
             200.0,
             Setting::Shake,
-            "Shake",
-            Prompt::keys("R", "Left bumper"),
+            language.text(phrase("Shake", "Wstrząsy")),
+            Prompt(phrase("R", "R"), phrase("Left bumper", "LB / L1")),
         ),
     ] {
         card.spawn(label(title, 22.0, vec3(x, 115.0, 1.0)));
@@ -130,6 +130,7 @@ pub fn place(card: &mut ChildSpawnerCommands, gallery: &Gallery) {
 }
 
 fn refresh(
+    language: Res<Language>,
     settings: Res<Settings>,
     keys: Query<(&Keycap, &Children)>,
     mut labels: Query<&mut Text2d>,
@@ -139,7 +140,13 @@ fn refresh(
             continue;
         };
         let level = settings.level(setting);
-        let words = ["Off", "25%", "50%", "75%", "100%"][usize::from(level)];
+        let words = [
+            language.text(phrase("Off", "Wył.")),
+            "25%",
+            "50%",
+            "75%",
+            "100%",
+        ][usize::from(level)];
         for child in children {
             let Ok(mut label) = labels.get_mut(*child) else {
                 continue;

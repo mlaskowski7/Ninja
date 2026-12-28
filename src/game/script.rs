@@ -306,7 +306,7 @@ pub const SISTERS_TRUTH: &[Line] = &[
         Suzu,
         phrase(
             "Shogun Kurogane owns the Express. He eats and eats,\nand nothing tastes of anything any more.",
-            "Ekspres należy do szoguna Kurogane.\nJe i je, a nic już nie ma dla niego smaku.",
+            "Ekspres należy do szoguna Kurogane.\nJe i je, ale nie czuje żadnego smaku.",
         ),
         STOLEN_POT,
     ),
@@ -432,7 +432,7 @@ pub const SUPPER: &[Line] = &[
         Shogun,
         phrase(
             "Take it, then. I had a whole spoonful.\nI tasted nothing. I never taste anything.",
-            "Zabierzcie go. Zjadłem całą łyżkę.\nNic nie czuję. Nigdy nic nie czuję.",
+            "Zabierzcie go. Zjadłem całą łyżkę rosołu.\nNic nie czuję. Nigdy nic nie czuję.",
         ),
         SURRENDER,
     ),

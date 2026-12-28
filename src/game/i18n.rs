@@ -65,6 +65,19 @@ impl Language {
         )
     }
 
+    pub fn points(self, score: u32) -> String {
+        let noun = match self {
+            Self::English if score == 1 => "point",
+            Self::English => "points",
+            Self::Polish if score == 1 => "punkt",
+            Self::Polish if matches!(score % 10, 2..=4) && !matches!(score % 100, 12..=14) => {
+                "punkty"
+            }
+            Self::Polish => "punktów",
+        };
+        format!("{score} {noun}")
+    }
+
     pub fn best_score(self, score: u32) -> String {
         match self {
             Self::English => format!("Best {score} pts"),
@@ -76,6 +89,23 @@ impl Language {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn points_agree_with_the_whole_number() {
+        for (score, expected) in [
+            (0, "0 punktów"),
+            (1, "1 punkt"),
+            (3, "3 punkty"),
+            (12, "12 punktów"),
+            (21, "21 punktów"),
+            (24, "24 punkty"),
+            (113, "113 punktów"),
+            (122, "122 punkty"),
+        ] {
+            assert_eq!(Language::Polish.points(score), expected);
+        }
+        assert_eq!(Language::English.points(1), "1 point");
+    }
 
     #[test]
     fn clocks_use_the_local_decimal_separator() {

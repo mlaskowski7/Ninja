@@ -253,7 +253,10 @@ fn warm_stand(
             bursts.write(Burst::Steam(spot));
             sounds.write(Sound::Checkpoint);
             whispers.write(whisper(
-                phrase("Hot noodles! Checkpoint", "Gorący makaron! Punkt kontrolny"),
+                phrase(
+                    "Hot noodles!\nCheckpoint",
+                    "Gorący makaron!\nPunkt kontrolny",
+                ),
                 spot,
             ));
         }
