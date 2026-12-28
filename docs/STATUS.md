@@ -36,6 +36,8 @@ Updated 2026-12-28.
   and Last Orders. Districts change terrain and decoration.
 - J or the left face button retries a chapter or the same Endless route from
   results. Space picks a fresh route in Endless. Trap cycles restart each run.
+- Chapter results show the cake target and keep the fastest game time to
+  hundredths of a second alongside medals and cakes. Older saves still work.
 - Best results are saved to `~/Library/Application Support/Ninja/save.txt`
   (`src/game/save.rs`). Hidden runs never read or write it.
 - Daylight and ground colours change along the level.

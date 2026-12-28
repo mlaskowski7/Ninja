@@ -17,7 +17,7 @@ const BOB_HEIGHT: f32 = 5.0;
 const STEPS_PER_METRE: f32 = 40.0;
 const FISH_CAKE_POINTS: u32 = 5;
 const GUEST_POINTS: u32 = 10;
-const CAKE_LOVER_SHARE: f32 = 0.8;
+const CAKE_LOVER_PERCENT: u32 = 80;
 
 #[derive(Resource, Debug, Default, Clone, Copy)]
 pub struct Journey {
@@ -53,9 +53,17 @@ impl Journey {
 
     pub fn medals(&self) -> Medals {
         Medals {
-            is_full: self.fish_cake as f32 >= self.fish_cake_total as f32 * CAKE_LOVER_SHARE,
+            is_full: self.fish_cake >= self.cake_goal(),
             is_unhurt: self.faints == 0,
         }
+    }
+
+    pub fn cake_goal(&self) -> u32 {
+        (self.fish_cake_total * CAKE_LOVER_PERCENT).div_ceil(100)
+    }
+
+    pub fn hundredths(&self) -> u32 {
+        (self.seconds * 100.0).round() as u32
     }
 
     pub fn clock(&self) -> (u32, u32) {

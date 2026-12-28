@@ -16,6 +16,7 @@ pub struct Delivery {
     pub chapter: Chapter,
     pub fish_cake: u32,
     pub medals: u8,
+    pub fastest: Option<u32>,
 }
 
 #[derive(Resource, Debug, Clone, Default, PartialEq, Eq)]
@@ -57,6 +58,7 @@ impl Save {
             chapter,
             fish_cake: journey.fish_cake,
             medals: journey.medals().len_earned(),
+            fastest: Some(journey.hundredths()),
         };
         match self
             .deliveries
@@ -66,6 +68,7 @@ impl Save {
             Some(best) => {
                 best.fish_cake = best.fish_cake.max(fresh.fish_cake);
                 best.medals = best.medals.max(fresh.medals);
+                best.fastest = best.fastest.into_iter().chain(fresh.fastest).min();
             }
             None => self.deliveries.push(fresh),
         }
@@ -74,12 +77,16 @@ impl Save {
     fn to_text(&self) -> String {
         let mut lines = vec![HEADING.to_owned(), format!("{RUN_KEY} {}", self.best_run)];
         lines.extend(self.deliveries.iter().map(|delivery| {
-            format!(
+            let mut line = format!(
                 "{} {} {}",
                 delivery.chapter.key(),
                 delivery.fish_cake,
                 delivery.medals
-            )
+            );
+            if let Some(time) = delivery.fastest {
+                line.push_str(&format!(" {time}"));
+            }
+            line
         }));
         lines.join("\n") + "\n"
     }
@@ -104,6 +111,7 @@ impl Save {
                     .find(|chapter| chapter.key() == key)?,
                 fish_cake: first,
                 medals: words.next()?.parse().ok()?,
+                fastest: words.next().and_then(|time| time.parse().ok()),
             });
         }
         Some(save)
@@ -240,5 +248,29 @@ mod tests {
         store(&path, &save)?;
         assert_eq!(load(&path), Some(save));
         fs::remove_dir_all(folder)
+    }
+
+    #[test]
+    fn old_records_gain_a_time_without_losing_medals_or_cakes() {
+        let mut save = Save::from_text("ninja-save-1\nendless 52\nbamboo-road 64 3\n")
+            .expect("original saves are supported");
+        let chapter = Chapter::BambooRoad;
+        assert_eq!(save.best(chapter).and_then(|best| best.fastest), None);
+        for seconds in [85.76, 80.125, 99.0] {
+            save.record(
+                chapter,
+                &Journey {
+                    seconds,
+                    ..journey(2, 1)
+                },
+            );
+        }
+        let best = save.best(chapter).expect("the chapter was delivered");
+        assert_eq!(
+            (best.medals, best.fish_cake, best.fastest),
+            (3, 64, Some(8013))
+        );
+        assert_eq!(save.best_run, 52);
+        assert_eq!(Save::from_text(&save.to_text()), Some(save));
     }
 }

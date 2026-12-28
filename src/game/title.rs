@@ -119,6 +119,10 @@ fn hang_boards(commands: &mut Commands, gallery: &Gallery, save: &Save) {
             .with_children(|board| {
                 board.spawn(label(chapter.title(), 25.0, vec3(0.0, 47.0, 0.1)));
                 board.spawn(label(boast(chapter, save), 18.0, vec3(0.0, 18.0, 0.1)));
+                if let Some(best) = save.best(chapter).and_then(|best| best.fastest) {
+                    let time = format!("Best {}", results::clock(best));
+                    board.spawn(label(time, 18.0, vec3(0.0, -37.0, 0.1)));
+                }
             });
     }
 }

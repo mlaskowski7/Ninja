@@ -40,7 +40,7 @@ pub fn show(
             match *chapter {
                 Chapter::EndlessDelivery => fill_run(card, &journey, &save),
                 Chapter::BambooRoad | Chapter::LanternNight | Chapter::SteamKeep => {
-                    fill_delivery(card, &gallery, &journey, *chapter);
+                    fill_delivery(card, &gallery, &journey, *chapter, &save);
                 }
             }
         });
@@ -51,24 +51,47 @@ fn fill_delivery(
     gallery: &Gallery,
     journey: &Journey,
     chapter: Chapter,
+    save: &Save,
 ) {
     let medals = journey.medals();
     card.spawn(ink_label("Delivered!", 58.0, vec3(0.0, 105.0, 0.2)));
+    let target = format!("Cake lover ({})", journey.cake_goal());
     let earned = [
-        (&gallery.items.fish_cake, "Soup saved", true),
-        (&gallery.items.fish_cake, "Cake lover", medals.is_full),
+        (&gallery.scenic.pot, "Soup saved", true),
+        (&gallery.items.fish_cake, target.as_str(), medals.is_full),
         (&gallery.items.onigiri, "No faints", medals.is_unhurt),
     ];
     for (index, (picture, words, is_earned)) in earned.into_iter().enumerate() {
         let x = (index as f32 - 1.0) * 190.0;
         pin_medal(card, picture, words, x, is_earned);
     }
-    let (minutes, seconds) = journey.clock();
+    let time = journey.hundredths();
+    let previous = save.best(chapter).and_then(|best| best.fastest);
+    let comparison = match previous {
+        Some(best) if time < best => format!("New best!     Was {}", clock(best)),
+        Some(best) => format!("Best {}", clock(best)),
+        None => "First time recorded!".to_owned(),
+    };
     let summary = format!(
-        "Fish cakes {}/{}     Time {minutes}:{seconds:02}     Faints {}",
-        journey.fish_cake, journey.fish_cake_total, journey.faints
+        "Fish cakes {}/{}     Guests fed {}     Faints {}",
+        journey.fish_cake, journey.fish_cake_total, journey.fed, journey.faints
     );
-    card.spawn(ink_label(summary, 26.0, vec3(0.0, -105.0, 0.2)));
+    card.spawn(ink_label(summary, 22.0, vec3(0.0, -85.0, 0.2)));
+    let timing = format!("Time {}     {comparison}", clock(time));
+    card.spawn(ink_label(timing, 22.0, vec3(0.0, -121.0, 0.2)));
+    delivery_prompts(card, chapter);
+}
+
+pub fn clock(hundredths: u32) -> String {
+    format!(
+        "{}:{:02}.{:02}",
+        hundredths / 6000,
+        hundredths / 100 % 60,
+        hundredths % 100
+    )
+}
+
+fn delivery_prompts(card: &mut ChildSpawnerCommands, chapter: Chapter) {
     let prompt = if chapter.sequel().is_some() {
         Prompt(
             "Space or click for next chapter     Backspace for title",
@@ -103,7 +126,8 @@ fn pin_medal(
     }
     card.spawn((
         sprite,
-        Transform::from_xyz(x, 18.0, 0.2).with_scale(vec3(1.9, 1.9, 1.0)),
+        Transform::from_xyz(x, 18.0, 0.2)
+            .with_scale(Vec3::splat(74.0 / picture.size().max_element())),
     ));
     card.spawn(ink_label(words, 22.0, vec3(x, -42.0, 0.2)));
 }
@@ -144,4 +168,29 @@ fn fill_run(card: &mut ChildSpawnerCommands, journey: &Journey, save: &Save) {
         Prompt("J to retry this route", "Left button to retry this route"),
         label("", 22.0, vec3(0.0, -255.0, 0.2)),
     ));
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn clock_carries_time_across_minute_boundaries() {
+        assert_eq!(clock(5999), "0:59.99");
+        assert_eq!(clock(6000), "1:00.00");
+        assert_eq!(clock(60001), "10:00.01");
+    }
+
+    #[test]
+    fn cake_lover_needs_the_first_whole_cake_at_eighty_percent() {
+        let mut run = Journey {
+            fish_cake_total: 79,
+            fish_cake: 63,
+            ..default()
+        };
+        assert_eq!(run.cake_goal(), 64);
+        assert!(!run.medals().is_full);
+        run.fish_cake += 1;
+        assert!(run.medals().is_full);
+    }
 }
